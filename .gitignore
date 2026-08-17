@@ -1,0 +1,36 @@
+# ---------------------------------------------------------------- OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# ------------------------------------------------------- NEVER COMMIT THESE
+# Fabric identity material. Regenerate with the network scripts; a leaked
+# admin key lets anyone impersonate an org on the channel.
+network/organizations/
+network/crypto-config/
+*.pem
+*.key
+!**/testdata/**/*.pem
+
+# Groth16 trusted setup. The proving key is MB-scale and regenerable, and
+# the setup randomness ("toxic waste") must never leave the machine that
+# ran it — whoever holds it can forge proofs.
+circuit/keys/
+*.pk
+*.vk
+*.ptau
+*.r1cs
+
+# Real counselling data. Synthetic fixtures only, and they go in
+# scripts/fixtures/ where they are obviously fake.
+data/
+*.csv
+!scripts/fixtures/*.csv
+
+# --------------------------------------------------------------- build junk
+chaincode/**/vendor/
+*.tar.gz
+*.out
+*.test
+bin/

@@ -1,0 +1,236 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1776" height="1432" viewBox="12.0 -8.0 1776.0 1432.0" font-kerning="normal">
+<rect x="12.0" y="-8.0" width="1776.0" height="1432.0" fill="#ffffff"/>
+<text x="60.0" y="40.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32" font-weight="600" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="60.0" y="69.4">5 · State model and visibility</tspan>
+</text>
+<text x="60.0" y="84.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="normal" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="60.0" y="98.7">Nothing identifying is ever in a world state key or value. Identity lives only in a private data collection.</tspan>
+</text>
+<text x="60.0" y="150.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1971c2" text-anchor="start" xml:space="preserve">
+<tspan x="60.0" y="168.4">Public world state — replicated to all three orgs</tspan>
+</text>
+<rect x="60.0" y="190.0" width="1000.0" height="110.0" rx="24.2" fill="#ffffff" stroke="#2f9e44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="80.0" y="204.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="19" font-weight="normal" fill="#2f9e44" text-anchor="start" xml:space="preserve">
+<tspan x="80.0" y="221.5">registry-cc</tspan>
+</text>
+<text x="80.0" y="236.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="80.0" y="248.9">root~&lt;epoch&gt;       {root, treeSize, publishedBy, txTime}</tspan>
+<tspan x="80.0" y="266.4">vk~referral        groth16 verifying key bytes</tspan>
+</text>
+<rect x="60.0" y="326.0" width="1000.0" height="132.0" rx="28.0" fill="#ffffff" stroke="#1971c2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="80.0" y="340.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="19" font-weight="normal" fill="#1971c2" text-anchor="start" xml:space="preserve">
+<tspan x="80.0" y="357.5">case-cc</tspan>
+</text>
+<text x="80.0" y="372.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="80.0" y="384.9">case~&lt;caseId&gt;      {status, counsellorMSP, createdDay}</tspan>
+<tspan x="80.0" y="402.4">null~&lt;hex&gt;         {caseId, spentAtDay}  ← existence = spent</tspan>
+<tspan x="80.0" y="419.9">ref~&lt;caseId&gt;~&lt;seq&gt; {authorityMSP, dept, nullifier, contentHash}</tspan>
+</text>
+<rect x="60.0" y="484.0" width="1000.0" height="88.0" rx="19.4" fill="#ffffff" stroke="#e03131" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="80.0" y="498.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="19" font-weight="normal" fill="#e03131" text-anchor="start" xml:space="preserve">
+<tspan x="80.0" y="515.5">audit-cc</tspan>
+</text>
+<text x="80.0" y="530.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="80.0" y="542.9">receipt~&lt;id&gt;~&lt;tx&gt;  {requester, requesterMSP, reason, txTime}</tspan>
+</text>
+<text x="60.0" y="608.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="normal" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="60.0" y="621.8">All keys are composite keys. GetStateByPartialCompositeKey("receipt", [caseId]) lists every identity</tspan>
+<tspan x="60.0" y="640.5">access on a case — that range query IS the student's audit view.</tspan>
+</text>
+<text x="1120.0" y="150.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#9c36b5" text-anchor="start" xml:space="preserve">
+<tspan x="1120.0" y="168.4">Private data collections</tspan>
+</text>
+<rect x="1120.0" y="190.0" width="620.0" height="210.0" rx="28.0" fill="#e7f5ff" stroke="#1971c2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1142.0" y="208.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="19" font-weight="normal" fill="#1971c2" text-anchor="start" xml:space="preserve">
+<tspan x="1142.0" y="225.5">col_identity</tspan>
+</text>
+<text x="1142.0" y="240.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="1142.0" y="252.9">policy           OR('CounsellingMSP.member')</tspan>
+<tspan x="1142.0" y="270.4">memberOnlyRead   true</tspan>
+<tspan x="1142.0" y="287.9">memberOnlyWrite  true</tspan>
+<tspan x="1142.0" y="305.4">blockToLive      0</tspan>
+</text>
+<text x="1142.0" y="340.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#1971c2" text-anchor="start" xml:space="preserve">
+<tspan x="1142.0" y="352.9">student name, roll number, session notes</tspan>
+<tspan x="1142.0" y="370.4">these bytes are never gossiped to an Authority peer</tspan>
+</text>
+<rect x="1120.0" y="426.0" width="620.0" height="210.0" rx="28.0" fill="#fff9db" stroke="#f08c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1142.0" y="444.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="19" font-weight="normal" fill="#f08c00" text-anchor="start" xml:space="preserve">
+<tspan x="1142.0" y="461.5">col_referral</tspan>
+</text>
+<text x="1142.0" y="476.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="1142.0" y="488.9">policy           OR('CounsellingMSP.member',</tspan>
+<tspan x="1142.0" y="506.4">                    'AuthorityMSP.member')</tspan>
+<tspan x="1142.0" y="523.9">memberOnlyRead   true</tspan>
+<tspan x="1142.0" y="541.4">memberOnlyWrite  false</tspan>
+</text>
+<text x="1142.0" y="576.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#f08c00" text-anchor="start" xml:space="preserve">
+<tspan x="1142.0" y="588.9">case content the Dean needs, with no name attached</tspan>
+</text>
+<rect x="1120.0" y="664.0" width="620.0" height="120.0" rx="26.4" fill="#e9ecef" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1142.0" y="682.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="1142.0" y="697.6">on the public ledger</tspan>
+</text>
+<text x="1142.0" y="710.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="1142.0" y="722.9">only the HASH of each private payload.</tspan>
+<tspan x="1142.0" y="740.4">That is what makes the content tamper-evident</tspan>
+<tspan x="1142.0" y="757.9">without publishing it — integrity and</tspan>
+<tspan x="1142.0" y="775.4">confidentiality from the same primitive.</tspan>
+</text>
+<text x="60.0" y="800.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="60.0" y="818.4">Who can see what</tspan>
+</text>
+<rect x="400.0" y="846.0" width="190.0" height="66.0" rx="0.0" fill="#e9ecef" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="495.0" y="870.2" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="495.0" y="883.1">identity</tspan>
+</text>
+<rect x="590.0" y="846.0" width="190.0" height="66.0" rx="0.0" fill="#e9ecef" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="685.0" y="861.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="685.0" y="874.4">session</tspan>
+<tspan x="685.0" y="891.9">notes</tspan>
+</text>
+<rect x="780.0" y="846.0" width="190.0" height="66.0" rx="0.0" fill="#e9ecef" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="875.0" y="861.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="875.0" y="874.4">referral</tspan>
+<tspan x="875.0" y="891.9">content</tspan>
+</text>
+<rect x="970.0" y="846.0" width="190.0" height="66.0" rx="0.0" fill="#e9ecef" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1065.0" y="870.2" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="1065.0" y="883.1">dept</tspan>
+</text>
+<rect x="1160.0" y="846.0" width="190.0" height="66.0" rx="0.0" fill="#e9ecef" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1255.0" y="870.2" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="1255.0" y="883.1">receipts</tspan>
+</text>
+<rect x="1350.0" y="846.0" width="190.0" height="66.0" rx="0.0" fill="#e9ecef" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1445.0" y="861.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="1445.0" y="874.4">ledger</tspan>
+<tspan x="1445.0" y="891.9">hashes</tspan>
+</text>
+<rect x="60.0" y="912.0" width="320.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#1971c2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="220.0" y="935.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="normal" fill="#1971c2" text-anchor="middle" xml:space="preserve">
+<tspan x="220.0" y="949.7">Counsellor</tspan>
+</text>
+<rect x="400.0" y="912.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="495.0" y="932.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="495.0" y="950.9">✓</tspan>
+</text>
+<rect x="590.0" y="912.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="685.0" y="932.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="685.0" y="950.9">✓</tspan>
+</text>
+<rect x="780.0" y="912.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="875.0" y="932.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="875.0" y="950.9">✓</tspan>
+</text>
+<rect x="970.0" y="912.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1065.0" y="932.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1065.0" y="950.9">✓</tspan>
+</text>
+<rect x="1160.0" y="912.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1255.0" y="932.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1255.0" y="950.9">✓</tspan>
+</text>
+<rect x="1350.0" y="912.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1445.0" y="932.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1445.0" y="950.9">✓</tspan>
+</text>
+<rect x="60.0" y="978.0" width="320.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#f08c00" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="220.0" y="1001.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="normal" fill="#f08c00" text-anchor="middle" xml:space="preserve">
+<tspan x="220.0" y="1015.7">Authority / Dean</tspan>
+</text>
+<rect x="400.0" y="978.0" width="190.0" height="66.0" rx="0.0" fill="#ffc9c9" stroke="#e03131" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="495.0" y="998.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#e03131" text-anchor="middle" xml:space="preserve">
+<tspan x="495.0" y="1016.9">✗</tspan>
+</text>
+<rect x="590.0" y="978.0" width="190.0" height="66.0" rx="0.0" fill="#ffc9c9" stroke="#e03131" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="685.0" y="998.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#e03131" text-anchor="middle" xml:space="preserve">
+<tspan x="685.0" y="1016.9">✗</tspan>
+</text>
+<rect x="780.0" y="978.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="875.0" y="998.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="875.0" y="1016.9">✓</tspan>
+</text>
+<rect x="970.0" y="978.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1065.0" y="998.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1065.0" y="1016.9">✓</tspan>
+</text>
+<rect x="1160.0" y="978.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1255.0" y="998.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1255.0" y="1016.9">✓</tspan>
+</text>
+<rect x="1350.0" y="978.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1445.0" y="998.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1445.0" y="1016.9">✓</tspan>
+</text>
+<rect x="60.0" y="1044.0" width="320.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#9c36b5" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="220.0" y="1067.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="normal" fill="#9c36b5" text-anchor="middle" xml:space="preserve">
+<tspan x="220.0" y="1081.7">Ombudsman</tspan>
+</text>
+<rect x="400.0" y="1044.0" width="190.0" height="66.0" rx="0.0" fill="#ffc9c9" stroke="#e03131" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="495.0" y="1064.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#e03131" text-anchor="middle" xml:space="preserve">
+<tspan x="495.0" y="1082.9">✗</tspan>
+</text>
+<rect x="590.0" y="1044.0" width="190.0" height="66.0" rx="0.0" fill="#ffc9c9" stroke="#e03131" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="685.0" y="1064.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#e03131" text-anchor="middle" xml:space="preserve">
+<tspan x="685.0" y="1082.9">✗</tspan>
+</text>
+<rect x="780.0" y="1044.0" width="190.0" height="66.0" rx="0.0" fill="#ffc9c9" stroke="#e03131" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="875.0" y="1064.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#e03131" text-anchor="middle" xml:space="preserve">
+<tspan x="875.0" y="1082.9">✗</tspan>
+</text>
+<rect x="970.0" y="1044.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1065.0" y="1064.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1065.0" y="1082.9">✓</tspan>
+</text>
+<rect x="1160.0" y="1044.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1255.0" y="1064.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1255.0" y="1082.9">✓</tspan>
+</text>
+<rect x="1350.0" y="1044.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1445.0" y="1064.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1445.0" y="1082.9">✓</tspan>
+</text>
+<rect x="60.0" y="1110.0" width="320.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="220.0" y="1133.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="220.0" y="1147.7">Anyone on channel</tspan>
+</text>
+<rect x="400.0" y="1110.0" width="190.0" height="66.0" rx="0.0" fill="#ffc9c9" stroke="#e03131" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="495.0" y="1130.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#e03131" text-anchor="middle" xml:space="preserve">
+<tspan x="495.0" y="1148.9">✗</tspan>
+</text>
+<rect x="590.0" y="1110.0" width="190.0" height="66.0" rx="0.0" fill="#ffc9c9" stroke="#e03131" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="685.0" y="1130.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#e03131" text-anchor="middle" xml:space="preserve">
+<tspan x="685.0" y="1148.9">✗</tspan>
+</text>
+<rect x="780.0" y="1110.0" width="190.0" height="66.0" rx="0.0" fill="#ffc9c9" stroke="#e03131" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="875.0" y="1130.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#e03131" text-anchor="middle" xml:space="preserve">
+<tspan x="875.0" y="1148.9">✗</tspan>
+</text>
+<rect x="970.0" y="1110.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1065.0" y="1130.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1065.0" y="1148.9">✓</tspan>
+</text>
+<rect x="1160.0" y="1110.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1255.0" y="1130.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1255.0" y="1148.9">✓</tspan>
+</text>
+<rect x="1350.0" y="1110.0" width="190.0" height="66.0" rx="0.0" fill="#ffffff" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1445.0" y="1130.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1445.0" y="1148.9">✓</tspan>
+</text>
+<rect x="60.0" y="846.0" width="320.0" height="66.0" rx="0.0" fill="#e9ecef" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="60.0" y="1206.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="60.0" y="1219.8">The Authority row is the point of the project: dept = CS narrows a referral to 1 of ~1,024 students,</tspan>
+<tspan x="60.0" y="1238.5">and no amount of access on the Authority's own peer widens it, because the identity bytes are not there to read.</tspan>
+</text>
+<rect x="60.0" y="1272.0" width="1680.0" height="104.0" rx="22.9" fill="#fff5f5" stroke="#e03131" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="84.0" y="1290.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#e03131" text-anchor="start" xml:space="preserve">
+<tspan x="84.0" y="1305.6">The honest concession</tspan>
+</text>
+<text x="84.0" y="1318.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="84.0" y="1330.9">Storing session notes in a private data collection is a replicated database with extra steps. Say so in the report.</tspan>
+<tspan x="84.0" y="1348.4">Fabric earns its place on the ACCESS-CONTROL side — programmable multi-party consent, infrastructure-level segregation,</tspan>
+<tspan x="84.0" y="1365.9">an append-only log the counselling office cannot rewrite — not on the storage side. Claiming more damages the claims that are real.</tspan>
+</text>
+</svg>

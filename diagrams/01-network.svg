@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1936" height="1256" viewBox="-28.0 -8.0 1936.0 1256.0" font-kerning="normal">
+<rect x="-28.0" y="-8.0" width="1936.0" height="1256.0" fill="#ffffff"/>
+<text x="20.0" y="40.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32" font-weight="600" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="20.0" y="69.4">1 · Fabric network topology</tspan>
+</text>
+<text x="20.0" y="84.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="normal" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="20.0" y="98.7">Three orgs, one channel, three chaincodes. The Ombudsman peer stores nothing — it exists only to sign or refuse.</tspan>
+</text>
+<rect x="20.0" y="360.0" width="250.0" height="110.0" rx="24.2" fill="#f8f9fa" stroke="#868e96" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="145.0" y="380.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="145.0" y="392.9">Student</tspan>
+<tspan x="145.0" y="410.4">no MSP</tspan>
+<tspan x="145.0" y="427.9">no Fabric identity</tspan>
+<tspan x="145.0" y="445.4">no certificate</tspan>
+</text>
+<rect x="20.0" y="685.0" width="250.0" height="110.0" rx="24.2" fill="#ffec99" stroke="#f08c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="145.0" y="705.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#f08c00" text-anchor="middle" xml:space="preserve">
+<tspan x="145.0" y="717.9">Registrar</tspan>
+<tspan x="145.0" y="735.4">(admin)</tspan>
+<tspan x="145.0" y="752.9">builds + publishes</tspan>
+<tspan x="145.0" y="770.4">the enrolment tree</tspan>
+</text>
+<rect x="340.0" y="200.0" width="1520.0" height="700.0" rx="28.0" fill="none" stroke="#1971c2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="364.0" y="216.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="18" font-weight="normal" fill="#1971c2" text-anchor="start" xml:space="preserve">
+<tspan x="364.0" y="232.6">channel:  counselling</tspan>
+</text>
+<rect x="380.0" y="270.0" width="400.0" height="290.0" rx="28.0" fill="#a5d8ff" stroke="#1971c2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="394.0" y="330.6" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="15" font-weight="normal" fill="#1971c2" text-anchor="start" xml:space="preserve">
+<tspan x="394.0" y="344.4">CounsellingOrg</tspan>
+<tspan x="394.0" y="363.2"></tspan>
+<tspan x="394.0" y="381.9">MSP   CounsellingMSP</tspan>
+<tspan x="394.0" y="400.7">peers  peer0, peer1</tspan>
+<tspan x="394.0" y="419.4">CA     ca.counselling</tspan>
+<tspan x="394.0" y="438.2"></tspan>
+<tspan x="394.0" y="456.9">private data held</tspan>
+<tspan x="394.0" y="475.7">  col_identity</tspan>
+<tspan x="394.0" y="494.4">  col_referral</tspan>
+</text>
+<rect x="900.0" y="270.0" width="400.0" height="290.0" rx="28.0" fill="#ffec99" stroke="#f08c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="914.0" y="330.6" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="15" font-weight="normal" fill="#f08c00" text-anchor="start" xml:space="preserve">
+<tspan x="914.0" y="344.4">AuthorityOrg</tspan>
+<tspan x="914.0" y="363.2"></tspan>
+<tspan x="914.0" y="381.9">MSP   AuthorityMSP</tspan>
+<tspan x="914.0" y="400.7">peers  peer0</tspan>
+<tspan x="914.0" y="419.4">CA     ca.authority</tspan>
+<tspan x="914.0" y="438.2"></tspan>
+<tspan x="914.0" y="456.9">private data held</tspan>
+<tspan x="914.0" y="475.7">  col_referral</tspan>
+<tspan x="914.0" y="494.4">  (no identity, ever)</tspan>
+</text>
+<rect x="1420.0" y="270.0" width="400.0" height="290.0" rx="28.0" fill="#eebefa" stroke="#9c36b5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1434.0" y="330.6" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="15" font-weight="normal" fill="#9c36b5" text-anchor="start" xml:space="preserve">
+<tspan x="1434.0" y="344.4">OmbudsmanOrg</tspan>
+<tspan x="1434.0" y="363.2"></tspan>
+<tspan x="1434.0" y="381.9">MSP   OmbudsmanMSP</tspan>
+<tspan x="1434.0" y="400.7">peers  peer0</tspan>
+<tspan x="1434.0" y="419.4">CA     ca.ombudsman</tspan>
+<tspan x="1434.0" y="438.2"></tspan>
+<tspan x="1434.0" y="456.9">private data held</tspan>
+<tspan x="1434.0" y="475.7">  — nothing —</tspan>
+<tspan x="1434.0" y="494.4">endorsement only</tspan>
+</text>
+<rect x="380.0" y="650.0" width="400.0" height="180.0" rx="28.0" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="400.0" y="670.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="22" font-weight="normal" fill="#2f9e44" text-anchor="start" xml:space="preserve">
+<tspan x="400.0" y="690.2">registry-cc</tspan>
+</text>
+<text x="400.0" y="710.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="400.0" y="721.0">holds</tspan>
+</text>
+<text x="400.0" y="728.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="13" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="400.0" y="740.0">root~&lt;epoch&gt;  ·  vk~referral</tspan>
+</text>
+<text x="400.0" y="766.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="400.0" y="777.0">endorsement policy</tspan>
+</text>
+<text x="400.0" y="784.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="13" font-weight="normal" fill="#2f9e44" text-anchor="start" xml:space="preserve">
+<tspan x="400.0" y="796.0">AND(CounsellingMSP, OmbudsmanMSP)</tspan>
+</text>
+<rect x="900.0" y="650.0" width="400.0" height="180.0" rx="28.0" fill="#a5d8ff" stroke="#1971c2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="920.0" y="670.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="22" font-weight="normal" fill="#1971c2" text-anchor="start" xml:space="preserve">
+<tspan x="920.0" y="690.2">case-cc</tspan>
+</text>
+<text x="920.0" y="710.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="920.0" y="721.0">holds</tspan>
+</text>
+<text x="920.0" y="728.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="13" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="920.0" y="740.0">case~ · ref~ · null~  +  groth16.Verify</tspan>
+</text>
+<text x="920.0" y="766.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="920.0" y="777.0">endorsement policy</tspan>
+</text>
+<text x="920.0" y="784.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="13" font-weight="normal" fill="#1971c2" text-anchor="start" xml:space="preserve">
+<tspan x="920.0" y="796.0">OR(CounsellingMSP, AuthorityMSP)</tspan>
+</text>
+<rect x="1420.0" y="650.0" width="400.0" height="180.0" rx="28.0" fill="#ffc9c9" stroke="#e03131" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1440.0" y="670.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="22" font-weight="normal" fill="#e03131" text-anchor="start" xml:space="preserve">
+<tspan x="1440.0" y="690.2">audit-cc</tspan>
+</text>
+<text x="1440.0" y="710.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="1440.0" y="721.0">holds</tspan>
+</text>
+<text x="1440.0" y="728.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="13" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="1440.0" y="740.0">receipt~&lt;caseId&gt;~&lt;txId&gt;</tspan>
+</text>
+<text x="1440.0" y="766.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="1440.0" y="777.0">endorsement policy</tspan>
+</text>
+<text x="1440.0" y="784.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="13" font-weight="normal" fill="#e03131" text-anchor="start" xml:space="preserve">
+<tspan x="1440.0" y="796.0">AND(CounsellingMSP, OmbudsmanMSP)</tspan>
+</text>
+<polyline points="1306.0,740.0 1414.0,740.0" fill="none" stroke="#e03131" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="1414.0" y1="740.0" x2="1402.1" y2="734.7" stroke="#e03131" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="1414.0" y1="740.0" x2="1402.1" y2="745.3" stroke="#e03131" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1328.0" y="728.2" width="63.9" height="23.5" rx="4" fill="#ffffff"/>
+<text x="1360.0" y="731.2" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#e03131" text-anchor="middle" xml:space="preserve">
+<tspan x="1360.0" y="744.1">invokes</tspan>
+</text>
+<text x="1180.0" y="852.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="12" font-weight="normal" fill="#e03131" text-anchor="start" xml:space="preserve">
+<tspan x="1180.0" y="863.0">InvokeChaincode(WriteReceipt)</tspan>
+</text>
+<polyline points="276.0,740.0 374.0,740.0" fill="none" stroke="#f08c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<line x1="374.0" y1="740.0" x2="362.1" y2="734.7" stroke="#f08c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<line x1="374.0" y1="740.0" x2="362.1" y2="745.3" stroke="#f08c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<rect x="284.0" y="722.0" width="82.0" height="36.0" rx="4" fill="#ffffff"/>
+<text x="325.0" y="725.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#f08c00" text-anchor="middle" xml:space="preserve">
+<tspan x="325.0" y="736.0">PublishRoot</tspan>
+<tspan x="325.0" y="751.0">PublishVK</tspan>
+</text>
+<polyline points="276.0,415.0 374.0,415.0" fill="none" stroke="#868e96" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<line x1="374.0" y1="415.0" x2="362.1" y2="409.7" stroke="#868e96" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<line x1="374.0" y1="415.0" x2="362.1" y2="420.3" stroke="#868e96" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<rect x="287.2" y="397.0" width="75.6" height="36.0" rx="4" fill="#ffffff"/>
+<text x="325.0" y="400.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="325.0" y="411.0">proof blob</tspan>
+<tspan x="325.0" y="426.0">(off-band)</tspan>
+</text>
+<rect x="20.0" y="950.0" width="1840.0" height="92.0" rx="20.2" fill="#e9ecef" stroke="#868e96" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="940.0" y="986.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="940.0" y="1000.7">OrdererOrg  ·  Raft, 1 node (MVP; production wants 3 across orgs)  ·  crash-fault-tolerant, not Byzantine</tspan>
+</text>
+<polyline points="1100.0,900.0 1100.0,950.0" fill="none" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="20.0" y="1090.0" width="1840.0" height="110.0" rx="24.2" fill="#fff5f5" stroke="#e03131" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="44.0" y="1108.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#e03131" text-anchor="start" xml:space="preserve">
+<tspan x="44.0" y="1123.6">Why three chaincodes and not one</tspan>
+</text>
+<text x="44.0" y="1136.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="44.0" y="1148.9">A write into a chaincode's namespace is validated against THAT chaincode's endorsement policy, whoever issued the write.</tspan>
+<tspan x="44.0" y="1166.4">So case-cc invokes audit-cc, the receipt lands in audit-cc's namespace, and Fabric demands an Ombudsman signature at commit.</tspan>
+</text>
+</svg>

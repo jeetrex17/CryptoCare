@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2026" height="1094" viewBox="12.0 -8.0 2026.0 1094.0" font-kerning="normal">
+<rect x="12.0" y="-8.0" width="2026.0" height="1094.0" fill="#ffffff"/>
+<text x="60.0" y="40.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32" font-weight="600" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="60.0" y="69.4">2 · Referral flow — end to end</tspan>
+</text>
+<text x="60.0" y="84.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="normal" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="60.0" y="98.7">The path a case takes from the counselling room to the Dean, and exactly what each party ends up holding.</tspan>
+</text>
+<rect x="60.0" y="150.0" width="250.0" height="110.0" rx="24.2" fill="#a5d8ff" stroke="#1971c2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="185.0" y="193.8" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="18" font-weight="normal" fill="#1971c2" text-anchor="middle" xml:space="preserve">
+<tspan x="185.0" y="210.3">Student CLI</tspan>
+</text>
+<rect x="60.0" y="300.0" width="250.0" height="130.0" rx="28.0" fill="none" stroke="#1971c2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="185.0" y="321.2" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1971c2" text-anchor="middle" xml:space="preserve">
+<tspan x="185.0" y="334.1">offline prover</tspan>
+<tspan x="185.0" y="351.6">holds sk + merkle path</tspan>
+<tspan x="185.0" y="369.1">gets caseId + root</tspan>
+<tspan x="185.0" y="386.6">from the counsellor</tspan>
+<tspan x="185.0" y="404.1">never touches Fabric</tspan>
+</text>
+<rect x="480.0" y="150.0" width="250.0" height="110.0" rx="24.2" fill="#a5d8ff" stroke="#1971c2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="605.0" y="193.8" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="18" font-weight="normal" fill="#1971c2" text-anchor="middle" xml:space="preserve">
+<tspan x="605.0" y="210.3">Counsellor CLI</tspan>
+</text>
+<rect x="480.0" y="300.0" width="250.0" height="130.0" rx="28.0" fill="none" stroke="#1971c2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="605.0" y="338.8" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1971c2" text-anchor="middle" xml:space="preserve">
+<tspan x="605.0" y="351.6">CounsellingMSP</tspan>
+<tspan x="605.0" y="369.1">knows the student</tspan>
+<tspan x="605.0" y="386.6">submits the tx</tspan>
+</text>
+<rect x="900.0" y="150.0" width="250.0" height="110.0" rx="24.2" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1025.0" y="182.5" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="18" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1025.0" y="199.1">Endorsing peers</tspan>
+<tspan x="1025.0" y="221.6">case-cc</tspan>
+</text>
+<rect x="900.0" y="300.0" width="250.0" height="130.0" rx="28.0" fill="none" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="1025.0" y="330.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1025.0" y="342.9">read vk + root</tspan>
+<tspan x="1025.0" y="360.4">groth16.Verify</tspan>
+<tspan x="1025.0" y="377.9">check nullifier</tspan>
+<tspan x="1025.0" y="395.4">unspent</tspan>
+</text>
+<rect x="1320.0" y="150.0" width="250.0" height="110.0" rx="24.2" fill="#e9ecef" stroke="#868e96" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1445.0" y="193.8" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="18" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="1445.0" y="210.3">Orderer + commit</tspan>
+</text>
+<rect x="1320.0" y="300.0" width="250.0" height="130.0" rx="28.0" fill="none" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="1445.0" y="338.8" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="1445.0" y="351.6">endorsement policy</tspan>
+<tspan x="1445.0" y="369.1">MVCC read-set check</tspan>
+<tspan x="1445.0" y="386.6">VALID / INVALID</tspan>
+</text>
+<rect x="1740.0" y="150.0" width="250.0" height="110.0" rx="24.2" fill="#ffec99" stroke="#f08c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1865.0" y="193.8" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="18" font-weight="normal" fill="#f08c00" text-anchor="middle" xml:space="preserve">
+<tspan x="1865.0" y="210.3">Authority CLI</tspan>
+</text>
+<rect x="1740.0" y="300.0" width="250.0" height="130.0" rx="28.0" fill="none" stroke="#f08c00" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="1865.0" y="338.8" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#f08c00" text-anchor="middle" xml:space="preserve">
+<tspan x="1865.0" y="351.6">AuthorityMSP</tspan>
+<tspan x="1865.0" y="369.1">Dean / committee</tspan>
+<tspan x="1865.0" y="386.6">reads col_referral</tspan>
+</text>
+<polyline points="316.0,205.0 474.0,205.0" fill="none" stroke="#1971c2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="474.0" y1="205.0" x2="462.1" y2="199.7" stroke="#1971c2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="474.0" y1="205.0" x2="462.1" y2="210.3" stroke="#1971c2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="344.2" y="185.8" width="101.6" height="38.5" rx="4" fill="#ffffff"/>
+<text x="395.0" y="188.8" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#1971c2" text-anchor="middle" xml:space="preserve">
+<tspan x="395.0" y="200.7">①  proof +</tspan>
+<tspan x="395.0" y="217.0">public inputs</tspan>
+</text>
+<polyline points="736.0,205.0 894.0,205.0" fill="none" stroke="#1e1e1e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="894.0" y1="205.0" x2="882.1" y2="199.7" stroke="#1e1e1e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="894.0" y1="205.0" x2="882.1" y2="210.3" stroke="#1e1e1e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="764.2" y="185.8" width="101.6" height="38.5" rx="4" fill="#ffffff"/>
+<text x="815.0" y="188.8" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#1e1e1e" text-anchor="middle" xml:space="preserve">
+<tspan x="815.0" y="200.7">②  Refer(...)</tspan>
+<tspan x="815.0" y="217.0">proposal</tspan>
+</text>
+<polyline points="1156.0,205.0 1314.0,205.0" fill="none" stroke="#2f9e44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="1314.0" y1="205.0" x2="1302.1" y2="199.7" stroke="#2f9e44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="1314.0" y1="205.0" x2="1302.1" y2="210.3" stroke="#2f9e44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1198.0" y="185.8" width="74.0" height="38.5" rx="4" fill="#ffffff"/>
+<text x="1235.0" y="188.8" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#2f9e44" text-anchor="middle" xml:space="preserve">
+<tspan x="1235.0" y="200.7">③  signed</tspan>
+<tspan x="1235.0" y="217.0">RW-set</tspan>
+</text>
+<polyline points="1576.0,205.0 1734.0,205.0" fill="none" stroke="#868e96" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="1734.0" y1="205.0" x2="1722.1" y2="199.7" stroke="#868e96" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="1734.0" y1="205.0" x2="1722.1" y2="210.3" stroke="#868e96" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1607.7" y="185.8" width="94.7" height="38.5" rx="4" fill="#ffffff"/>
+<text x="1655.0" y="188.8" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#868e96" text-anchor="middle" xml:space="preserve">
+<tspan x="1655.0" y="200.7">④  committed</tspan>
+<tspan x="1655.0" y="217.0">block</tspan>
+</text>
+<text x="60.0" y="490.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="60.0" y="508.4">What is actually on the wire</tspan>
+</text>
+<rect x="60.0" y="530.0" width="250.0" height="130.0" rx="28.0" fill="none" stroke="#1971c2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="78.0" y="546.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1971c2" text-anchor="start" xml:space="preserve">
+<tspan x="78.0" y="559.8">public inputs</tspan>
+</text>
+<text x="78.0" y="574.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="78.0" y="586.9">root</tspan>
+<tspan x="78.0" y="604.4">nullifier</tspan>
+<tspan x="78.0" y="621.9">dept = CS</tspan>
+<tspan x="78.0" y="639.4">caseId</tspan>
+</text>
+<rect x="480.0" y="530.0" width="250.0" height="130.0" rx="28.0" fill="none" stroke="#9c36b5" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="498.0" y="546.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#9c36b5" text-anchor="start" xml:space="preserve">
+<tspan x="498.0" y="559.8">the proof</tspan>
+</text>
+<text x="498.0" y="574.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="498.0" y="586.9">~200 bytes</tspan>
+<tspan x="498.0" y="604.4">Groth16 / BN254</tspan>
+</text>
+<rect x="900.0" y="530.0" width="250.0" height="130.0" rx="28.0" fill="none" stroke="#f08c00" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="918.0" y="546.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f08c00" text-anchor="start" xml:space="preserve">
+<tspan x="918.0" y="559.8">col_referral (PDC)</tspan>
+</text>
+<text x="918.0" y="574.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="918.0" y="586.9">case summary</tspan>
+<tspan x="918.0" y="604.4">contentHash</tspan>
+<tspan x="918.0" y="621.9">no name</tspan>
+</text>
+<rect x="1320.0" y="530.0" width="250.0" height="130.0" rx="28.0" fill="none" stroke="#2f9e44" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1338.0" y="546.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#2f9e44" text-anchor="start" xml:space="preserve">
+<tspan x="1338.0" y="559.8">world state</tspan>
+</text>
+<text x="1338.0" y="574.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="1338.0" y="586.9">ref~&lt;caseId&gt;~&lt;seq&gt;</tspan>
+<tspan x="1338.0" y="604.4">null~&lt;hex&gt;</tspan>
+</text>
+<rect x="1740.0" y="530.0" width="250.0" height="130.0" rx="28.0" fill="none" stroke="#868e96" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1758.0" y="546.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#868e96" text-anchor="start" xml:space="preserve">
+<tspan x="1758.0" y="559.8">public ledger</tspan>
+</text>
+<text x="1758.0" y="574.0" font-family="SFMono-Regular, Menlo, Consolas, DejaVu Sans Mono, monospace" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="1758.0" y="586.9">hash of the PDC</tspan>
+<tspan x="1758.0" y="604.4">payload only</tspan>
+</text>
+<text x="60.0" y="710.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="60.0" y="728.4">What each party learns</tspan>
+</text>
+<rect x="60.0" y="750.0" width="550.0" height="130.0" rx="28.0" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="82.0" y="768.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#2f9e44" text-anchor="start" xml:space="preserve">
+<tspan x="82.0" y="784.6">Counsellor</tspan>
+</text>
+<text x="82.0" y="798.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="82.0" y="811.8">everything</tspan>
+<tspan x="82.0" y="830.5">— by design, this is</tspan>
+<tspan x="82.0" y="849.3">how counselling works</tspan>
+</text>
+<rect x="750.0" y="750.0" width="550.0" height="130.0" rx="28.0" fill="#ffec99" stroke="#f08c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="772.0" y="768.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#f08c00" text-anchor="start" xml:space="preserve">
+<tspan x="772.0" y="784.6">Authority (Dean)</tspan>
+</text>
+<text x="772.0" y="798.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="772.0" y="811.8">the case + dept = CS</tspan>
+<tspan x="772.0" y="830.5">1 of 1,024 students</tspan>
+<tspan x="772.0" y="849.3">no name, no roll no.</tspan>
+</text>
+<rect x="1440.0" y="750.0" width="550.0" height="130.0" rx="28.0" fill="#eebefa" stroke="#9c36b5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1462.0" y="768.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#9c36b5" text-anchor="start" xml:space="preserve">
+<tspan x="1462.0" y="784.6">Ombudsman</tspan>
+</text>
+<text x="1462.0" y="798.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="1462.0" y="811.8">that an identity lookup</tspan>
+<tspan x="1462.0" y="830.5">was requested, and why</tspan>
+<tspan x="1462.0" y="849.3">— not the notes</tspan>
+</text>
+<rect x="60.0" y="920.0" width="1930.0" height="118.0" rx="26.0" fill="#fff5f5" stroke="#e03131" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"/>
+<text x="84.0" y="938.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#e03131" text-anchor="start" xml:space="preserve">
+<tspan x="84.0" y="953.6">Known hole — state this in the report, do not let a reviewer find it</tspan>
+</text>
+<text x="84.0" y="968.0" font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#1e1e1e" text-anchor="start" xml:space="preserve">
+<tspan x="84.0" y="980.9">The counsellor's client receives the identity in the endorsement response, before ordering. They could read it and abandon the tx.</tspan>
+<tspan x="84.0" y="998.4">The MVP does not close this. The fix is threshold encryption: the Ombudsman releases its decryption share only on the commit event.</tspan>
+</text>
+</svg>
