@@ -1,4 +1,4 @@
-# Blockchain design — Hyperledger Fabric
+# CryptoCare — Blockchain Design
 
 Everything about the ledger: network, identity, state model, chaincode split,
 endorsement policies, privacy boundaries, and access auditing.

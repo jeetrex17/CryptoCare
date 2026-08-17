@@ -1,4 +1,4 @@
-# Optional zero-knowledge extension — gnark / Groth16
+# CryptoCare — Optional Zero-Knowledge Extension
 
 This document describes an optional extension, not a requirement for the core
 MVP. The core system can authenticate students through the college login system
