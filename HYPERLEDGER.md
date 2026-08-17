@@ -33,8 +33,9 @@ using it needs an answer.
 
 The answer is that **our problem is not credential issuance — it is access
 accountability.** Indy solves "prove an attribute about yourself without
-revealing your identity." That is genuinely a piece of what we want, and it is
-the piece our optional ZK extension covers.
+revealing your identity." That is a real capability, and it is precisely the one
+this design does not need: the counsellor knows the student by intent, and the
+college login already establishes enrollment.
 
 But the core of this project is the other half: *when the counselling office
 does hold a student's identity, make it impossible for them to reach it quietly.*
@@ -43,8 +44,11 @@ record nobody can erase. Indy has no answer for it, because Indy has no notion
 of an organisation whose signature is required before another organisation's
 transaction becomes valid. Fabric's endorsement policies are exactly that.
 
-Worth stating plainly in the report: a fuller system would use both — Indy-style
-credentials at the edge, Fabric endorsement policies for the audit gate.
+Worth stating plainly in the report: Indy-style credentials become necessary the
+moment you add an *anonymous* intake channel, where nobody — counsellor
+included — learns who filed the case. That is real future work, and it is the
+condition under which anonymous-credential technology stops being decoration.
+See [DECISIONS.md](DECISIONS.md).
 
 ---
 
@@ -123,7 +127,7 @@ Everything Fabric offers that is relevant, and our position on each.
 | CouchDB rich queries | No | See §8 |
 | Multiple channels | No | Three orgs, one shared workflow |
 | BFT ordering (Fabric 3.x) | No | Out of scope; note it as future work |
-| Chaincode-as-a-service | Maybe | Useful if the ZK extension bloats the chaincode image |
+| Chaincode-as-a-service | No | Our chaincode images are small; revisit only if that changes |
 
 ---
 
@@ -237,7 +241,7 @@ works around it. See [BLOCKCHAIN.md §3](BLOCKCHAIN.md) for the concrete split.
 | Fabric | **2.5 LTS** | Long-term support; `PurgePrivateData` available; stable docs and tutorials |
 | Consensus | Raft (etcdraft), 1 node | Crash-fault-tolerant, not Byzantine. Fine for an MVP; **say so** |
 | State DB | LevelDB | Our schema is composite keys and range queries; CouchDB buys nothing here |
-| Chaincode lang | Go | Matches the ecosystem, and the ZK extension is Go-native |
+| Chaincode lang | Go | Best-supported Fabric chaincode language; same language as our CLIs |
 | Chaincode lifecycle | v2 `_lifecycle` | Per-org approve then commit — decentralised by default |
 
 Note in the report that Fabric 3.x adds a BFT ordering service. We are not using
@@ -261,7 +265,8 @@ privacy project. We do not use it because our anonymity requirement points the
 other way: we need the *counsellor* to be strongly identified and accountable,
 while the *student* holds no Fabric identity at all. Idemix also constrains what
 attributes can be disclosed, which does not fit an extensible attribute model.
-The optional ZK extension gives more control over exactly what a proof reveals.
+Idemix would also add a second identity system to operate for no gain the
+current scope can point to.
 
 **CouchDB rich queries.** JSON queries are convenient but carry a real trap:
 rich query results are **not** re-validated at commit time, so they are not
