@@ -6,6 +6,7 @@ student while higher authorities receive only an anonymous case. Fabric's privat
 data and endorsement policy layers provide restricted storage and tamper-evident
 access logging.
 
+- **[HYPERLEDGER.md](HYPERLEDGER.md)** — the platform: which Fabric features we use, which we reject, and why
 - **[BLOCKCHAIN.md](BLOCKCHAIN.md)** — Fabric network, state model, chaincode API, endorsement design, transaction lifecycle
 - **[ZK.md](ZK.md)** — optional zero-knowledge extension for anonymous enrollment proofs
 
@@ -123,6 +124,7 @@ depth and Fabric deployment environment.
 ```
 IP2/
 ├── README.md
+├── HYPERLEDGER.md         platform features and rationale
 ├── BLOCKCHAIN.md          Fabric design
 ├── ZK.md                  optional ZK extension
 ├── chaincode/
