@@ -1,6 +1,14 @@
-# Zero-knowledge design — gnark / Groth16
+# Optional zero-knowledge extension — gnark / Groth16
 
-The circuit, the trust setup, and how a proof gets from the student's laptop into a Fabric endorsement.
+This document describes an optional extension, not a requirement for the core
+MVP. The core system can authenticate students through the college login system
+and protect identity from higher authorities using private storage, encryption,
+anonymous case IDs, and Fabric access policies.
+
+Zero-knowledge becomes relevant only if the project wants to prove that a person
+is an eligible student without revealing their student ID even to the verifier.
+It does not replace password security, MFA, role-based access control, or account
+takeover protection.
 
 ---
 
