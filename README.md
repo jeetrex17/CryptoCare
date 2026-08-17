@@ -4,7 +4,6 @@ Privacy-preserving student counselling on **Hyperledger Fabric**, using **zk-SNA
 
 - **[BLOCKCHAIN.md](BLOCKCHAIN.md)** — Fabric network, state model, chaincode API, endorsement design, transaction lifecycle
 - **[ZK.md](ZK.md)** — circuit design, gnark implementation, proof→chaincode integration
-- **[diagrams/](diagrams/)** — five editable Excalidraw scenes; drag onto [excalidraw.com](https://excalidraw.com)
 
 ---
 
@@ -96,7 +95,6 @@ IP2/
 ├── README.md
 ├── BLOCKCHAIN.md          Fabric design
 ├── ZK.md                  circuit design
-├── diagrams/              5 editable .excalidraw scenes + generate.py
 ├── circuit/               gnark circuit, setup, prover
 ├── chaincode/
 │   ├── registry-cc/       Merkle root + verifying key
