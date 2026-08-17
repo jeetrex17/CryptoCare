@@ -1,4 +1,4 @@
-# Sealed Referral — MVP
+# CryptoCare — MVP
 
 Privacy-preserving student counselling on **Hyperledger Fabric**. The MVP separates
 student identity from counselling cases so counsellors can work with a known
