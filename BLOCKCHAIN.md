@@ -1,6 +1,11 @@
 # Blockchain design — Hyperledger Fabric
 
-Everything about the ledger: network, identity, state model, chaincode split, endorsement policies, and where zero-knowledge verification sits in the transaction lifecycle.
+Everything about the ledger: network, identity, state model, chaincode split,
+endorsement policies, privacy boundaries, and access auditing.
+
+The blockchain is a private college network. It is not a replacement for college
+authentication: students log in through the college application, and the
+application communicates with Fabric on their behalf.
 
 ---
 
@@ -40,29 +45,48 @@ Three orgs, one channel, three chaincodes. Each org runs its own Fabric CA.
 | AuthorityOrg | 1 | Dean / committee client | `col_referral` |
 | OmbudsmanOrg | 1 | endorsement only | nothing |
 
-**The Ombudsman peer stores no private data.** It exists purely to sign or refuse identity-access transactions. That is a legitimate and slightly unusual Fabric role — an org whose entire function is to be a required endorser — and it is worth calling out in the report.
+**The Ombudsman peer stores no counselling data.** It exists to approve or refuse
+exceptional emergency-access transactions. That is a legitimate and slightly
+unusual Fabric role — an org whose entire function is to be a required endorser —
+and it is worth calling out in the report.
 
 For the MVP a single Raft orderer node is fine. Note in the report that production wants three across different orgs, and that Raft is crash-fault-tolerant, not Byzantine (Fabric 3.x adds a BFT orderer if that matters to your threat model).
 
 ### The student has no Fabric identity
 
-Students are **not** enrolled in any MSP. They run an offline prover that emits a proof blob, and the counsellor submits it.
+Students are **not** required to be enrolled in any Fabric MSP. They authenticate
+through the college login system. The application maps the authenticated login to
+an internal user ID and uses a random case ID for counselling records.
 
-This is a simplification, but it is also a privacy property worth claiming: there is no student certificate to correlate, no enrollment record in a CA database tying a person to their on-chain activity, and no client TLS session to timing-analyse. Identity enters the system exactly once, through the Registrar, and never again.
+For example:
+
+```text
+login ID:    DAIICT123
+internal ID: USER-8472
+case ID:     CASE-8F91A2
+```
+
+The identity mapping is kept in protected counselling storage. The case ID is the
+only identifier sent to higher authorities. Student IDs must not be written into
+authority-visible state, referral records, case IDs, or logs.
+
+This is a simplification, but it is also a privacy property worth claiming: the
+student's login identity is not used as an on-chain identifier. The authentication
+system knows the login, while the counselling system and higher authorities use
+the internal user ID and random case ID.
 
 ---
 
-## 3 · Chaincode split — and why it's three, not one
+## 3 · Chaincode split
 
 This is the most important design decision in the project.
 
 | Chaincode | Namespace holds | Endorsement policy |
 |---|---|---|
-| `registry-cc` | Merkle root, verifying key | `AND('CounsellingMSP.member','OmbudsmanMSP.member')` |
-| `case-cc` | Cases, referrals, nullifiers | `OR('CounsellingMSP.member','AuthorityMSP.member')` |
+| `case-cc` | Cases, referrals, and private-data hashes | `OR('CounsellingMSP.member','AuthorityMSP.member')` |
 | `audit-cc` | **Access receipts only** | `AND('CounsellingMSP.member','OmbudsmanMSP.member')` |
 
-### Why receipts need their own chaincode
+### Why audit records need their own chaincode
 
 The obvious approach is key-level endorsement — `SetStateValidationParameter(key, policy)` — to demand an Ombudsman signature on `receipt~*` keys.
 
@@ -79,7 +103,7 @@ sequenceDiagram
     participant OP as Ombudsman peer
     participant O as Orderer
 
-    Cl->>CP: proposal ResolveIdentity(caseId, reason)
+    Cl->>CP: proposal RequestEmergencyAccess(caseId, reason)
     Cl->>OP: same proposal
     Note over CP,OP: both execute case-cc, which invokes audit-cc.WriteReceipt
     CP-->>Cl: endorsement (rwset incl. write to audit-cc namespace)
@@ -89,15 +113,21 @@ sequenceDiagram
     Note over O: without the Ombudsman signature this tx commits as INVALID
 ```
 
-`case-cc` calls `audit-cc.WriteReceipt(...)` via `InvokeChaincode`. The resulting write lands in `audit-cc`'s namespace, so at validation time Fabric checks `audit-cc`'s policy. A counsellor who collects only their own org's endorsement produces a transaction that is ordered into a block and then **marked invalid** — the receipt is not written, and neither is anything else in that transaction, because Fabric validates a transaction atomically.
+`case-cc` calls `audit-cc.WriteReceipt(...)` via `InvokeChaincode`. The resulting write lands in `audit-cc`'s namespace, so at validation time Fabric checks `audit-cc`'s policy. A requester who collects only their own org's endorsement produces a transaction that is ordered into a block and then **marked invalid** — the audit record is not written, and neither is anything else in that transaction, because Fabric validates a transaction atomically.
 
-That last clause is the important one: **because the receipt write and the identity read are in the same transaction, failing the receipt fails the whole thing.** The counsellor cannot get the identity without the receipt committing.
+That last clause is the important one: **because the approval record and any protected emergency operation are in the same controlled workflow, failing the required endorsement prevents the operation from committing.** Normal referrals never perform an identity lookup.
 
-### The remaining hole, stated honestly
+### Emergency access, stated honestly
 
-The counsellor's client still *receives* the identity in the endorsement response from their own peer, before ordering. A counsellor could collect that response and abandon the transaction.
+Normal operation has no identity lookup for the Dean or other higher authority.
+If the university permits disclosure for imminent serious harm or a serious
+crime, this must be a separate emergency procedure with a formally authorized
+safeguarding officer and independent oversight. The request, decision, reason,
+and result must be permanently audited.
 
-The MVP does not close this. The full design closes it with threshold encryption — the Ombudsman releases a second decryption key share only on the commit event. **Write this limitation into the report explicitly** and describe the fix; a reviewer who finds it themselves will assume you didn't know.
+The MVP does not attempt threshold encryption. The emergency exception and its
+legal/institutional threshold must be defined by the university rather than
+invented by the chaincode.
 
 ---
 
@@ -105,30 +135,24 @@ The MVP does not close this. The full design closes it with threshold encryption
 
 All keys are composite keys via `stub.CreateCompositeKey(objectType, attrs)`.
 
-### `registry-cc`
-
-| Key | Value | Written by |
-|---|---|---|
-| `root~<epoch>` | `{root, treeSize, publishedBy, txTime}` | Registrar admin |
-| `vk~referral` | Groth16 verifying key bytes | admin, once |
-
 ### `case-cc`
 
 | Key | Value | Notes |
 |---|---|---|
 | `case~<caseId>` | `{status, counsellorMSP, createdDay}` | timestamp bucketed to the day |
-| `null~<nullifierHex>` | `{caseId, spentAtDay}` | **existence means spent** |
-| `ref~<caseId>~<seq>` | `{authorityMSP, dept, nullifier, contentHash}` | public referral record |
+| `ref~<caseId>~<seq>` | `{authorityMSP, contentHash}` | public referral metadata |
 
 ### `audit-cc`
 
 | Key | Value |
 |---|---|
-| `receipt~<caseId>~<txId>` | `{requester, requesterMSP, reason, txTime}` |
+| `receipt~<caseId>~<txId>` | `{requester, requesterMSP, action, reason, txTime}` |
 
-Composite keys give you range queries for free: `GetStateByPartialCompositeKey("receipt", []string{caseId})` lists every identity access on a case — which is the query a student runs to audit their own record.
+Composite keys give you range queries for free: `GetStateByPartialCompositeKey("receipt", []string{caseId})` lists every sensitive access request and decision for a case.
 
-**Nothing identifying is ever in a world state key or value.** Case IDs are random, nullifiers are hashes, and dept is coarse.
+**Student-identifying values are never placed in authority-visible world state.**
+Case IDs are random, and the identity mapping remains in protected counselling
+storage.
 
 ---
 
@@ -168,7 +192,7 @@ Composite keys give you range queries for free: `GetStateByPartialCompositeKey("
 
 Only the **hash** of private data goes on the public ledger. That hash is what makes the content tamper-evident without publishing it — the property that lets you claim integrity and confidentiality at once.
 
-**Demo this in the viva:** query `col_identity` from the Authority peer and show the refusal. It takes ten seconds and it's more convincing than any diagram.
+**Demo this in the viva:** query `col_identity` from the Authority peer and show the refusal. It takes ten seconds and is more convincing than any diagram.
 
 ---
 
@@ -176,22 +200,21 @@ Only the **hash** of private data goes on the public ledger. That hash is what m
 
 | Function | Chaincode | Caller | Effect |
 |---|---|---|---|
-| `PublishRoot(epoch, root, size)` | registry | admin | writes `root~<epoch>` |
-| `PublishVK(vkBytes)` | registry | admin | writes `vk~referral` |
 | `OpenCase(caseId, handleCommit)` | case | counsellor | `case~` + identity into `col_identity` |
 | `AppendNote(caseId, noteHash)` | case | counsellor | note into `col_identity` collection |
-| `Refer(caseId, seq, authority, dept, proof, pubInputs, contentHash)` | case | counsellor | **verifies proof**, spends nullifier, writes `col_referral` |
+| `Refer(caseId, seq, authority, contentHash)` | case | counsellor | writes a referral packet to `col_referral` |
 | `ReadReferral(caseId, seq)` | case | authority | reads `col_referral` |
-| `ResolveIdentity(caseId, reason)` | case → audit | counsellor | writes receipt, then returns identity |
-| `ListReceipts(caseId)` | audit | anyone | range query — the student's audit view |
+| `RequestEmergencyAccess(caseId, reason)` | case → audit | safeguarding officer | requests exceptional access |
+| `ApproveEmergencyAccess(caseId, requestId)` | audit | Ombudsman | records independent approval |
+| `ListReceipts(caseId)` | audit | authorized auditor | range query over access history |
 
 Role checks inside chaincode use the client identity library — `cid.GetMSPID(stub)` for the org, and `cid.GetAttributeValue(stub, "role")` for the OU baked into the cert by the org's CA. MSP alone is not enough: every counsellor and every counselling admin share `CounsellingMSP`.
 
 ---
 
-## 7 · Transaction lifecycle, with ZK in it
+## 7 · Transaction lifecycle
 
-Where exactly the proof gets verified, and what that means for Fabric.
+Where access checks and audit writes happen, and what that means for Fabric.
 
 ```mermaid
 sequenceDiagram
@@ -200,11 +223,9 @@ sequenceDiagram
     participant O as Orderer
     participant C as All committing peers
 
-    Note over Cl: student's proof already generated offline
-    Cl->>P: proposal Refer(caseId, proof, pubInputs, ...)
-    P->>P: read vk~referral, root~<epoch> → READ SET
-    P->>P: groth16.Verify(proof, vk, publicWitness)
-    P->>P: check null~<nullifier> absent → READ SET
+    Note over Cl: student authenticated by the college application
+    Cl->>P: proposal Refer(caseId, authority, contentHash, ...)
+    P->>P: check role, case assignment, and private-data access
     P->>P: stage writes → WRITE SET
     P-->>Cl: signed read-write set
     Cl->>O: transaction
@@ -216,11 +237,19 @@ sequenceDiagram
 
 ### Three consequences worth writing up
 
-**Verification happens at endorsement, on every endorsing peer.** Not once — N times, in parallel. That is where your latency measurement should focus. Groth16 verification is a fixed-size pairing check in the low milliseconds, so it is unlikely to be your bottleneck, but measure it rather than assert it.
+**Authorization happens at endorsement, on every endorsing peer.** Every peer must
+produce a deterministic read-write set, so role checks, state reads, and audit
+writes must behave identically across endorsers.
 
-**Chaincode must be deterministic.** Every endorsing peer must produce a byte-identical read-write set. Groth16 verification is deterministic, so this is fine — but it means: no `time.Now()`, no `rand`, no map iteration order in anything that reaches the write set. Use `stub.GetTxTimestamp()`, which comes from the proposal and is identical across endorsers.
+**Chaincode must be deterministic.** Every endorsing peer must produce a
+byte-identical read-write set: no `time.Now()`, no `rand`, and no map iteration
+order in anything that reaches the write set. Use `stub.GetTxTimestamp()`, which
+comes from the proposal and is identical across endorsers.
 
-**Nullifier double-spend is handled by Fabric, not by you.** Two concurrent `Refer` calls carrying the same nullifier both read "key absent", both endorse successfully, both get ordered. The first commits. The second fails validation with `MVCC_READ_CONFLICT`, because the version of `null~<nullifier>` it read no longer matches. The invalid transaction is still recorded in the block, marked invalid — so the attempt is visible forever, which is a bonus.
+**Conflicting updates are handled by Fabric's MVCC validation.** For example, two
+simultaneous edits to the same case read the same old version; one commits and the
+other is marked invalid because its read version is stale. The invalid attempt is
+still visible in the block history, which supports auditing.
 
 You do not need double-spend logic. You need to *understand* that this is what is protecting you, and say so.
 
@@ -229,16 +258,14 @@ You do not need double-spend logic. You need to *understand* that this is what i
 ## 8 · Endorsement policy summary
 
 ```
-registry-cc   AND('CounsellingMSP.member', 'OmbudsmanMSP.member')
 case-cc       OR('CounsellingMSP.member', 'AuthorityMSP.member')
 audit-cc      AND('CounsellingMSP.member', 'OmbudsmanMSP.member')
 ```
 
 Read it as a trust statement:
 
-- Nobody sets the enrollment tree alone.
 - Ordinary case work is fast and does not involve the Ombudsman.
-- **Nobody resolves an identity without the Ombudsman.**
+- **No emergency access is approved without the Ombudsman.**
 
 Three lines of channel configuration carrying the entire security argument of the project. That is the answer to "what did you actually design?"
 
@@ -248,10 +275,9 @@ Three lines of channel configuration carrying the entire security argument of th
 
 | Demo | Command shape | What it proves |
 |---|---|---|
-| Referral without identity | `authority-cli read-referral <caseId>` | case content + `dept=CS`, no name |
-| Proof is actually checked | submit a tampered proof | chaincode rejects at endorsement |
+| Referral without identity | `authority-cli read-referral <caseId>` | case content, no name or student ID |
 | PDC segregation | query `col_identity` from Authority peer | refused |
-| Replay prevention | submit the same proof twice | second tx commits as INVALID |
-| **The thesis** | `docker stop peer0.ombudsman` then `ResolveIdentity` | referrals still work, identity lookup does not |
+| Access control | student, counsellor, and Dean access tests | each role sees only its permitted data |
+| **The thesis** | submit a referral and query from the Authority peer | referral works while identity remains unavailable |
 
 The last row is the project. Build everything else so that this one lands.
