@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img" aria-labelledby="title desc">
+  <title id="title">CryptoCare Hyperledger Fabric block anatomy</title>
+  <desc id="desc">Three linked Fabric blocks each contain a header, transaction data and metadata. The transaction data holds events, random case IDs and ciphertext hashes, never student identity or plaintext notes.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#2454a6"/></marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .block { fill: #ffffff; stroke: #1e3a6d; stroke-width: 2.5; }
+      .header { fill: #dbeafe; stroke: #2563eb; stroke-width: 1.5; }
+      .data { fill: #ecfdf5; stroke: #059669; stroke-width: 1.5; }
+      .meta { fill: #fff7ed; stroke: #ea580c; stroke-width: 1.5; }
+      .arrow { fill: none; stroke: #2454a6; stroke-width: 2.5; marker-end: url(#arrow); }
+      .title { font-family: Arial, sans-serif; font-size: 25px; font-weight: 700; fill: #12213d; }
+      .subtitle { font-family: Arial, sans-serif; font-size: 15px; fill: #475569; }
+      .blocktitle { font-family: Arial, sans-serif; font-size: 18px; font-weight: 700; fill: #12213d; }
+      .label { font-family: Arial, sans-serif; font-size: 15px; font-weight: 700; fill: #172554; }
+      .body { font-family: Arial, sans-serif; font-size: 13px; fill: #334155; }
+      .note { font-family: Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #7c2d12; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1200" height="660" rx="20"/>
+  <text class="title" x="48" y="52">What a CryptoCare Fabric block stores</text>
+  <text class="subtitle" x="48" y="78">Fabric uses a data hash and metadata rather than a Bitcoin-style Merkle-root diagram.</text>
+
+  <path class="arrow" d="M360 222 C405 222, 422 222, 455 222"/>
+  <path class="arrow" d="M745 222 C790 222, 807 222, 840 222"/>
+  <text class="subtitle" x="383" y="201">next block points to</text>
+  <text class="subtitle" x="768" y="201">next block points to</text>
+
+  <g transform="translate(48 118)">
+    <rect class="block" width="312" height="420" rx="10"/>
+    <text class="blocktitle" x="156" y="33" text-anchor="middle">Block 101</text>
+    <rect class="header" x="20" y="56" width="272" height="101" rx="7"/>
+    <text class="label" x="34" y="82">Header</text>
+    <text class="body" x="34" y="107">Number: 101</text>
+    <text class="body" x="34" y="128">Previous hash: 8A4F...</text>
+    <text class="body" x="34" y="149">Data hash: 1C9D...</text>
+    <rect class="data" x="20" y="178" width="272" height="146" rx="7"/>
+    <text class="label" x="34" y="204">Transaction data</text>
+    <text class="body" x="34" y="229">Action: CASE_CREATED</text>
+    <text class="body" x="34" y="250">Case ID: case_X91</text>
+    <text class="body" x="34" y="271">Ciphertext hash: C19D...</text>
+    <text class="body" x="34" y="292">No name, note, or key</text>
+    <rect class="meta" x="20" y="345" width="272" height="55" rx="7"/>
+    <text class="label" x="34" y="370">Metadata</text>
+    <text class="body" x="34" y="390">Signatures + validation: VALID</text>
+  </g>
+
+  <g transform="translate(433 118)">
+    <rect class="block" width="312" height="420" rx="10"/>
+    <text class="blocktitle" x="156" y="33" text-anchor="middle">Block 102</text>
+    <rect class="header" x="20" y="56" width="272" height="101" rx="7"/>
+    <text class="label" x="34" y="82">Header</text>
+    <text class="body" x="34" y="107">Number: 102</text>
+    <text class="body" x="34" y="128">Previous hash: Block 101</text>
+    <text class="body" x="34" y="149">Data hash: 7E2B...</text>
+    <rect class="data" x="20" y="178" width="272" height="146" rx="7"/>
+    <text class="label" x="34" y="204">Transaction data</text>
+    <text class="body" x="34" y="229">Action: CASE_REFERRED</text>
+    <text class="body" x="34" y="250">Case ID: case_X91</text>
+    <text class="body" x="34" y="271">Referral hash: 7E2B...</text>
+    <text class="body" x="34" y="292">No referral text or identity</text>
+    <rect class="meta" x="20" y="345" width="272" height="55" rx="7"/>
+    <text class="label" x="34" y="370">Metadata</text>
+    <text class="body" x="34" y="390">Organisation endorsements: VALID</text>
+  </g>
+
+  <g transform="translate(818 118)">
+    <rect class="block" width="312" height="420" rx="10"/>
+    <text class="blocktitle" x="156" y="33" text-anchor="middle">Block 103</text>
+    <rect class="header" x="20" y="56" width="272" height="101" rx="7"/>
+    <text class="label" x="34" y="82">Header</text>
+    <text class="body" x="34" y="107">Number: 103</text>
+    <text class="body" x="34" y="128">Previous hash: Block 102</text>
+    <text class="body" x="34" y="149">Data hash: A52C...</text>
+    <rect class="data" x="20" y="178" width="272" height="146" rx="7"/>
+    <text class="label" x="34" y="204">Transaction data</text>
+    <text class="body" x="34" y="229">Action: CASE_UPDATED</text>
+    <text class="body" x="34" y="250">Case ID: case_X91</text>
+    <text class="body" x="34" y="271">Ciphertext hash: A52C...</text>
+    <text class="body" x="34" y="292">No changed note in block</text>
+    <rect class="meta" x="20" y="345" width="272" height="55" rx="7"/>
+    <text class="label" x="34" y="370">Metadata</text>
+    <text class="body" x="34" y="390">Signatures + validation: VALID</text>
+  </g>
+
+  <rect x="48" y="574" width="1082" height="48" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+  <text class="note" x="589" y="604" text-anchor="middle">Never stored in a Fabric block: student identity, full counselling note, referral text, password, private key, or raw case key.</text>
+</svg>
