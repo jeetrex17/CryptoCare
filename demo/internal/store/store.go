@@ -10,6 +10,8 @@
 package store
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -58,6 +60,8 @@ type NoteRecord struct {
 }
 
 type file struct {
+	Generation    string          `json:"generation"`
+	KeyBinding    string          `json:"key_binding"`
 	FormatVersion int             `json:"format_version"`
 	Case          *CaseRecord     `json:"case"`
 	Referral      *ReferralRecord `json:"referral"`
@@ -100,6 +104,11 @@ func Open(path string) (*Store, error) {
 	s := &Store{path: path, data: file{FormatVersion: 1, Consent: map[string]bool{}}}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
+		id := make([]byte, 16)
+		if _, err := rand.Read(id); err != nil {
+			return nil, err
+		}
+		s.data.Generation = hex.EncodeToString(id)
 		if err := s.flushLocked(); err != nil {
 			return nil, err
 		}
@@ -315,4 +324,26 @@ func (s *Store) Snapshot() (caseRec *CaseRecord, refRec *ReferralRecord, notes [
 	notes = make([]NoteRecord, len(s.data.Notes))
 	copy(notes, s.data.Notes)
 	return caseRec, refRec, notes, events
+}
+
+// KeyVaultState binds a synthetic key vault to one journal generation.
+func (s *Store) KeyVaultState() (generation, binding string, hasRecords bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.data.Generation, s.data.KeyBinding, s.data.Case != nil || len(s.data.Notes) > 0 || s.data.Referral != nil
+}
+func (s *Store) BindKeyVault(binding string) error {
+	return s.mutate(func(f *file) error {
+		if f.Generation == "" {
+			return errors.New("legacy journal has no key generation; use --fresh")
+		}
+		if f.KeyBinding != "" && f.KeyBinding != binding {
+			return errors.New("key vault does not match journal")
+		}
+		if f.KeyBinding == "" && (f.Case != nil || len(f.Notes) > 0 || f.Referral != nil) {
+			return errors.New("legacy records cannot adopt new keys; use --fresh")
+		}
+		f.KeyBinding = binding
+		return nil
+	})
 }
