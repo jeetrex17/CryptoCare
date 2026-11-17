@@ -107,7 +107,7 @@ func requestConsent(t *testing.T, base, caseID, student, counsellor string) {
 	t.Helper()
 	rid := "request_" + caseID[5:]
 	pid := "proposal_" + caseID[5:]
-	code, b := call(t, "POST", base+"/api/authority-requests", token(t, base, "authority"), map[string]any{"request_id": rid, "counsellor_id": counsellor, "message": "Please request anonymous support needs with student consent."})
+	code, b := call(t, "POST", base+"/api/authority-requests", token(t, base, "authority"), map[string]any{"request_id": rid, "student_id": student, "counsellor_id": counsellor, "message": "Please request anonymous support needs with student consent."})
 	if code != 201 {
 		t.Fatalf("authority request: %d %v", code, b)
 	}

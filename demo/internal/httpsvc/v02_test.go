@@ -70,7 +70,7 @@ func TestAccountKeyBoundaryAndRestart(t *testing.T) {
 			t.Fatal("directory writable")
 		}
 		call(t, "POST", srv.URL+"/api/logout", tok, nil)
-		for _, p := range []string{"state", "case", "consent", "referral", "notes", "audit", "storage", "session", "keys/me", "keys/public", "logout", "students", "referral-preview", "authority-requests", "consent-request"} {
+		for _, p := range []string{"state", "case", "consent", "referral", "notes", "audit", "storage", "session", "keys/me", "keys/public", "logout", "students", "referral-preview", "authority-requests", "consent-request", "authority-students"} {
 			code, _ = call(t, "GET", srv.URL+"/api/"+p, tok, nil)
 			if code != 401 {
 				t.Fatalf("replay %s: %d", p, code)

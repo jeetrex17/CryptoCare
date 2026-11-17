@@ -1,6 +1,6 @@
 # How Hyperledger Fabric Is Used in CryptoCare
 
-> Target architecture / design notes. The current local executable is defined by [HTTP contract v0.4](demo/HTTP-CONTRACT-v0.4.md) and [threat validation](SECURITY.md). Fabric, institutional authentication, and independent key custody described below are not implemented by the demo.
+> Target architecture / design notes. The current local executable is defined by [HTTP contract v0.5](demo/HTTP-CONTRACT-v0.5.md) and [threat validation](SECURITY.md). The current executable uses identified student-specific Authority requests and protects counselling content. Anonymous-referral claims below describe the historical/alternative design. Fabric, institutional authentication, and independent key custody are not implemented by the demo.
 
 > **Short version:** Fabric is CryptoCare's shared audit and integrity layer. It does not store counselling notes, identity mappings, or referral text.
 

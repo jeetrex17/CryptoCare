@@ -59,7 +59,7 @@ func TestConcurrentConsentReferralRace(t *testing.T) {
 		if _, err := s.CreateCase("case_a", "env1", "counsellor", "h1", "student", "counsellor"); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.CreateAuthorityRequest(AuthorityRequest{RequestID: "request_a", CounsellorID: "counsellor", Message: "generic"}); err != nil {
+		if err := s.CreateAuthorityRequest(AuthorityRequest{RequestID: "request_a", StudentID: "student", CounsellorID: "counsellor", Message: "generic"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := s.CreateConsentRequest(ConsentRequest{CaseID: "case_a", ProposalID: "proposal_a", AuthorityRequestID: "request_a", EnvelopeJSON: "draft"}, "counsellor"); err != nil {

@@ -114,6 +114,10 @@ func (s *Service) referralPreview(w http.ResponseWriter, r *http.Request, role s
 		writeErr(w, 404, "no matching case")
 		return
 	}
+	if !s.targetedForCase(c) {
+		writeErr(w, 409, "a student-specific Authority request is required")
+		return
+	}
 	env := s.st.ApprovedReferral(c.CaseID)
 	if !s.st.Consent(c.CaseID) || env == "" {
 		writeErr(w, 404, "no approved referral")
