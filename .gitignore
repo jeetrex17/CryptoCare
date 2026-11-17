@@ -34,3 +34,7 @@ chaincode/**/vendor/
 *.out
 *.test
 bin/
+
+# Local browser test dependencies and evidence
+node_modules/
+evidence/

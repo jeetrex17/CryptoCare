@@ -16,7 +16,7 @@ var testNoteID = "note_0123456789abcdef0123456789abcdef"
 func addNote(t *testing.T, base string) map[string]any {
 	t.Helper()
 	code, body := call(t, "POST", base+"/api/notes", token(t, base, "counsellor"),
-		map[string]any{"case_id": testCaseID, "note_id": testNoteID, "envelope": makeEnvelope("student", "counsellor")})
+		map[string]any{"student_id": "student", "case_id": testCaseID, "note_id": testNoteID, "envelope": makeEnvelope("student", "counsellor")})
 	if code != 201 {
 		t.Fatalf("add note: %d %v", code, body)
 	}
@@ -32,7 +32,7 @@ func TestNotesPermissions(t *testing.T) {
 
 	for _, role := range []string{"student", "authority", "oversight", "case-admin"} {
 		code, _ := call(t, "POST", srv.URL+"/api/notes", token(t, srv.URL, role),
-			map[string]any{"case_id": testCaseID, "note_id": testNoteID, "envelope": makeEnvelope("student", "counsellor")})
+			map[string]any{"student_id": "student", "case_id": testCaseID, "note_id": testNoteID, "envelope": makeEnvelope("student", "counsellor")})
 		if code != 403 {
 			t.Fatalf("%s POST /api/notes: %d", role, code)
 		}
@@ -76,17 +76,17 @@ func TestNotesValidation(t *testing.T) {
 	tok := token(t, srv.URL, "counsellor")
 
 	code, _ := call(t, "POST", srv.URL+"/api/notes", tok,
-		map[string]any{"case_id": testCaseID, "note_id": "note_0123456789ABCDEF0123456789ABCDEF", "envelope": makeEnvelope("student", "counsellor")})
+		map[string]any{"student_id": "student", "case_id": testCaseID, "note_id": "note_0123456789ABCDEF0123456789ABCDEF", "envelope": makeEnvelope("student", "counsellor")})
 	if code != 400 {
 		t.Fatalf("uppercase note_id: %d", code)
 	}
 	code, _ = call(t, "POST", srv.URL+"/api/notes", tok,
-		map[string]any{"case_id": testCaseID, "note_id": "nope", "envelope": makeEnvelope("student", "counsellor")})
+		map[string]any{"student_id": "student", "case_id": testCaseID, "note_id": "nope", "envelope": makeEnvelope("student", "counsellor")})
 	if code != 400 {
 		t.Fatalf("malformed note_id: %d", code)
 	}
 	code, _ = call(t, "POST", srv.URL+"/api/notes", tok,
-		map[string]any{"case_id": testCaseID, "note_id": testNoteID, "envelope": makeEnvelope("student", "authority")})
+		map[string]any{"student_id": "student", "case_id": testCaseID, "note_id": testNoteID, "envelope": makeEnvelope("student", "authority")})
 	if code != 400 {
 		t.Fatalf("wrong recipients: %d", code)
 	}
@@ -101,7 +101,7 @@ func TestNotesValidation(t *testing.T) {
 	eventCount := len(auditBody["events"].([]any))
 
 	code, _ = call(t, "POST", srv.URL+"/api/notes", tok,
-		map[string]any{"case_id": testCaseID, "note_id": testNoteID, "envelope": makeEnvelope("student", "counsellor")})
+		map[string]any{"student_id": "student", "case_id": testCaseID, "note_id": testNoteID, "envelope": makeEnvelope("student", "counsellor")})
 	if code != 409 {
 		t.Fatalf("duplicate note_id: %d", code)
 	}

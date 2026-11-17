@@ -1,0 +1,43 @@
+import {chromium} from '@playwright/test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import {createServer} from 'node:net';
+const tmp=await mkdtemp(path.join(os.tmpdir(),'cryptocare-ownership-'));
+const reservation=createServer();await new Promise(r=>reservation.listen(0,'127.0.0.1',r));const port=reservation.address().port;await new Promise(r=>reservation.close(r));
+const base='http://127.0.0.1:'+port;
+const child=spawn('./bin/cryptocare-server',[],{env:{...process.env,CRYPTOCARE_ADDR:'127.0.0.1:'+port,CRYPTOCARE_DB:path.join(tmp,'db.json'),CRYPTOCARE_WEB:path.resolve('web')},stdio:'ignore'});
+let browser;
+try{
+ let ready=false;for(let i=0;i<200;i++){try{await fetch(base);ready=true;break;}catch{await new Promise(r=>setTimeout(r,50));}}
+ assert(ready,'server startup');
+ browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
+ const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ async function login(username,password){await page.goto(base);await page.locator('#username').fill(username);await page.locator('#password').fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.locator('#logout-btn').waitFor();}
+ async function logout(){await page.locator('#logout-btn').click();await page.locator('#login-form').waitFor();}
+ async function create(student,note){await page.locator('#student-select').selectOption(student);await page.locator('#note').fill(note);await page.getByRole('button',{name:'Encrypt & create case'}).click();await page.getByText(note,{exact:true}).waitFor();}
+ await login('counsellor','demo-counsellor-01');
+ assert.equal(await page.locator('#name').count(),0);assert.equal(await page.locator('#student-id').count(),0);
+ assert.deepEqual(await page.locator('#student-select option').evaluateAll(es=>es.map(e=>e.value)),['student','student-2']);
+ await create('student','Maya private case');
+ const first=await page.locator('#case-picker').inputValue();
+ await page.locator('#case-picker').selectOption('new');await page.locator('#student-select').waitFor();
+ assert.deepEqual(await page.locator('#student-select option').evaluateAll(es=>es.map(e=>e.value)),['student-2']);
+ await create('student-2','Arjun private case');const second=await page.locator('#case-picker').inputValue();assert.notEqual(first,second);
+ await page.locator('#session-text').fill('Only Arjun and assigned counsellor can read this session.');await page.getByRole('button',{name:'Encrypt & append note'}).click();await page.getByText('Only Arjun and assigned counsellor can read this session.',{exact:true}).waitFor();
+ await page.locator('#case-picker').selectOption(first);await page.getByText('Maya private case',{exact:true}).waitFor();assert.equal(await page.getByText('Arjun private case',{exact:true}).count(),0);
+ await logout();await login('counsellor-2','demo-counsellor-02');assert.deepEqual(await page.locator('#student-select option').evaluateAll(es=>es.map(e=>e.value)),['student-3']);await create('student-3','Leena private case');const third=await page.locator('#case-picker').inputValue();await logout();
+ await login('student-2','demo-student-02');await page.getByText('Arjun Shah',{exact:true}).waitFor();await page.getByText('Arjun private case',{exact:true}).waitFor();await page.getByText('Only Arjun and assigned counsellor can read this session.',{exact:true}).waitFor();assert.equal(await page.locator('#case-picker option').count(),1);assert.equal(await page.getByText('Maya Raman',{exact:true}).count(),0);
+ await page.getByRole('button',{name:'Approve anonymous referral'}).click();await page.getByRole('button',{name:'Revoke consent before referral release'}).waitFor();
+ // Revoke makes the pending envelope unavailable; approving again uses a fresh envelope.
+ await page.getByRole('button',{name:'Revoke consent before referral release'}).click();await page.getByRole('button',{name:'Approve anonymous referral'}).waitFor();await page.getByRole('button',{name:'Approve anonymous referral'}).click();await page.getByRole('button',{name:'Revoke consent before referral release'}).waitFor();await logout();
+ await login('counsellor','demo-counsellor-01');await page.locator('#case-picker').waitFor();await page.locator('#case-picker').selectOption(second);await page.locator('#reviewed').check();await page.getByRole('button',{name:'Encrypt & send anonymous referral'}).click();await page.getByText('Referral delivered. Full case remains private.').waitFor();await logout();
+ await login('authority','demo-authority-01');await page.getByText('Academic support request',{exact:true}).waitFor();assert.equal(await page.locator('#case-picker option').count(),1);for(const name of ['Maya','Arjun','Leena','STU-'])assert(!(await page.locator('#workspace').innerText()).includes(name));await logout();
+ await login('student-3','demo-student-03');await page.getByText('Leena private case',{exact:true}).waitFor();assert.equal(await page.getByText('Arjun private case',{exact:true}).count(),0);await page.getByRole('button',{name:'Approve anonymous referral'}).click();await page.getByRole('button',{name:'Revoke consent before referral release'}).waitFor();await logout();
+ await login('counsellor-2','demo-counsellor-02');await page.locator('#reviewed').check();await page.getByRole('button',{name:'Encrypt & send anonymous referral'}).click();await page.getByText('Referral delivered. Full case remains private.').waitFor();await logout();
+ await login('authority','demo-authority-01');await page.getByText('Academic support request',{exact:true}).waitFor();assert.equal(await page.locator('#case-picker option').count(),2);for(const id of [second,third]){await page.locator('#case-picker').selectOption(id);await page.getByText('Academic support request',{exact:true}).waitFor();assert.equal(await page.locator('#case-picker').inputValue(),id);}await logout();
+ await login('oversight','demo-oversight-01');await page.getByText('Hashes match.').waitFor();assert.deepEqual(errors,[]);
+ console.log('PASS multi-account browser: roster selection, two cases for one counsellor, independent second counsellor, per-account RSA unlock/decryption, isolated student cases/notes, revoke/reapprove, exact approved referral release, redacted Authority inbox, full-store audit.');
+}finally{if(browser)await browser.close();child.kill();await new Promise(r=>(child.exitCode!==null||child.signalCode!==null)?r():child.once('exit',r));await rm(tmp,{recursive:true,force:true});}

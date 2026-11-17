@@ -1,5 +1,7 @@
 # CryptoCare HTTP contract v0.2
 
+> Historical contract. Superseded by [v0.3](HTTP-CONTRACT-v0.3.md) for account ownership, case selection, key directories and exact referral consent.
+
 This replaces the role-minting part of v0.1.2. Existing case, consent, referral, notes, audit, storage and redacted loopback Verify schemas and role permissions are unchanged. Historical v0.1 documents are not the current login contract.
 
 ## Accounts and sessions

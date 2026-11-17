@@ -2,6 +2,7 @@ package httpsvc
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -81,12 +82,12 @@ func call(t *testing.T, method, url, tok string, body any) (int, map[string]any)
 func makeEnvelope(recipients ...string) map[string]any {
 	keys := map[string]string{}
 	for _, r := range recipients {
-		keys[r] = "d3JhcHBlZA==" // "wrapped"
+		keys[r] = base64.StdEncoding.EncodeToString(make([]byte, 256)) // structurally valid RSA-2048 fixture, not real crypto
 	}
 	return map[string]any{
 		"algorithm":    "AES-256-GCM+RSA-OAEP-SHA256",
 		"iv":           "MTIzNDU2Nzg5MDEy", // 12 bytes
-		"ciphertext":   "Y2lwaGVydGV4dA==",
+		"ciphertext":   "Y2lwaGVydGV4dC1maXh0dXJl",
 		"wrapped_keys": keys,
 	}
 }
@@ -94,7 +95,7 @@ func makeEnvelope(recipients ...string) map[string]any {
 func createCase(t *testing.T, base string) {
 	t.Helper()
 	code, body := call(t, "POST", base+"/api/case", token(t, base, "counsellor"),
-		map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("student", "counsellor")})
+		map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": makeEnvelope("student", "counsellor")})
 	if code != 201 {
 		t.Fatalf("create case: %d %v", code, body)
 	}
@@ -103,7 +104,7 @@ func createCase(t *testing.T, base string) {
 func grantConsent(t *testing.T, base string) {
 	t.Helper()
 	code, body := call(t, "POST", base+"/api/consent", token(t, base, "student"),
-		map[string]any{"case_id": testCaseID, "granted": true})
+		map[string]any{"student_id": "student", "case_id": testCaseID, "granted": true, "envelope": makeEnvelope("authority", "counsellor")})
 	if code != 200 {
 		t.Fatalf("grant consent: %d %v", code, body)
 	}
@@ -112,7 +113,7 @@ func grantConsent(t *testing.T, base string) {
 func createReferral(t *testing.T, base string) {
 	t.Helper()
 	code, body := call(t, "POST", base+"/api/referral", token(t, base, "counsellor"),
-		map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
+		map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
 	if code != 201 {
 		t.Fatalf("create referral: %d %v", code, body)
 	}
@@ -155,30 +156,30 @@ func TestCaseCreateValidateAndDuplicate(t *testing.T) {
 	defer srv.Close()
 	ctok := token(t, srv.URL, "counsellor")
 	// bad case_id format
-	code, _ := call(t, "POST", srv.URL+"/api/case", ctok, map[string]any{"case_id": "202303017", "envelope": makeEnvelope("student", "counsellor")})
+	code, _ := call(t, "POST", srv.URL+"/api/case", ctok, map[string]any{"student_id": "student", "case_id": "202303017", "envelope": makeEnvelope("student", "counsellor")})
 	if code != 400 {
 		t.Fatalf("student-ID-derived case id accepted: %d", code)
 	}
 	// wrong recipient set (T01 guard: case must not wrap for authority)
-	code, _ = call(t, "POST", srv.URL+"/api/case", ctok, map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("student", "counsellor", "authority")})
+	code, _ = call(t, "POST", srv.URL+"/api/case", ctok, map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": makeEnvelope("student", "counsellor", "authority")})
 	if code != 400 {
 		t.Fatalf("case envelope with authority key accepted: %d", code)
 	}
 	// wrong algorithm label
 	env := makeEnvelope("student", "counsellor")
 	env["algorithm"] = "AES-CBC"
-	code, _ = call(t, "POST", srv.URL+"/api/case", ctok, map[string]any{"case_id": testCaseID, "envelope": env})
+	code, _ = call(t, "POST", srv.URL+"/api/case", ctok, map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": env})
 	if code != 400 {
 		t.Fatalf("wrong algorithm accepted: %d", code)
 	}
 	// non-counsellor cannot create
-	code, _ = call(t, "POST", srv.URL+"/api/case", token(t, srv.URL, "student"), map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("student", "counsellor")})
+	code, _ = call(t, "POST", srv.URL+"/api/case", token(t, srv.URL, "student"), map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": makeEnvelope("student", "counsellor")})
 	if code != 403 {
 		t.Fatalf("student created case: %d", code)
 	}
 	createCase(t, srv.URL)
 	// duplicate -> 409, and no second CASE_CREATED event
-	code, _ = call(t, "POST", srv.URL+"/api/case", ctok, map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("student", "counsellor")})
+	code, _ = call(t, "POST", srv.URL+"/api/case", ctok, map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": makeEnvelope("student", "counsellor")})
 	if code != 409 {
 		t.Fatalf("duplicate case: %d", code)
 	}
@@ -212,7 +213,7 @@ func TestReferralGateAndRelease(t *testing.T) {
 	createCase(t, srv.URL)
 	ctok := token(t, srv.URL, "counsellor")
 	// referral before consent -> 403
-	code, body := call(t, "POST", srv.URL+"/api/referral", ctok, map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
+	code, body := call(t, "POST", srv.URL+"/api/referral", ctok, map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
 	if code != 403 {
 		t.Fatalf("referral before consent: %d %v", code, body)
 	}
@@ -223,7 +224,7 @@ func TestReferralGateAndRelease(t *testing.T) {
 	}
 	grantConsent(t, srv.URL)
 	// referral with student+counsellor recipients (wrong set) -> 400
-	code, _ = call(t, "POST", srv.URL+"/api/referral", ctok, map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("student", "counsellor")})
+	code, _ = call(t, "POST", srv.URL+"/api/referral", ctok, map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": makeEnvelope("student", "counsellor")})
 	if code != 400 {
 		t.Fatalf("referral with student key accepted: %d", code)
 	}
@@ -243,12 +244,12 @@ func TestReferralGateAndRelease(t *testing.T) {
 		t.Fatalf("authority read case after release: %d", code)
 	}
 	// duplicate referral -> 409
-	code, _ = call(t, "POST", srv.URL+"/api/referral", ctok, map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
+	code, _ = call(t, "POST", srv.URL+"/api/referral", ctok, map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
 	if code != 409 {
 		t.Fatalf("duplicate referral: %d", code)
 	}
 	// revocation after release -> 409
-	code, _ = call(t, "POST", srv.URL+"/api/consent", token(t, srv.URL, "student"), map[string]any{"case_id": testCaseID, "granted": false})
+	code, _ = call(t, "POST", srv.URL+"/api/consent", token(t, srv.URL, "student"), map[string]any{"student_id": "student", "case_id": testCaseID, "granted": false})
 	if code != 409 {
 		t.Fatalf("revocation after release: %d", code)
 	}
@@ -259,11 +260,11 @@ func TestRevokeBeforeReleaseThenReferralBlocked(t *testing.T) {
 	defer srv.Close()
 	createCase(t, srv.URL)
 	grantConsent(t, srv.URL)
-	code, _ := call(t, "POST", srv.URL+"/api/consent", token(t, srv.URL, "student"), map[string]any{"case_id": testCaseID, "granted": false})
+	code, _ := call(t, "POST", srv.URL+"/api/consent", token(t, srv.URL, "student"), map[string]any{"student_id": "student", "case_id": testCaseID, "granted": false})
 	if code != 200 {
 		t.Fatalf("revoke before release: %d", code)
 	}
-	code, _ = call(t, "POST", srv.URL+"/api/referral", token(t, srv.URL, "counsellor"), map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
+	code, _ = call(t, "POST", srv.URL+"/api/referral", token(t, srv.URL, "counsellor"), map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
 	if code != 403 {
 		t.Fatalf("referral after revocation: %d", code)
 	}
@@ -321,10 +322,10 @@ func TestAuditIntegrityAndContents(t *testing.T) {
 	if strings.Contains(string(raw), "notes") || strings.Contains(string(raw), "202303017") {
 		t.Fatalf("audit contains identity or notes: %s", raw)
 	}
-	// consent event has no ciphertext_hash
+	// Consent commits the exact student-approved encrypted referral.
 	consent := events[1].(map[string]any)
-	if _, ok := consent["ciphertext_hash"]; ok {
-		t.Fatalf("consent event carries ciphertext_hash: %v", consent)
+	if consent["ciphertext_hash"] == nil {
+		t.Fatal("consent is not bound to an encrypted referral")
 	}
 	// authority cannot read audit
 	code, _ = call(t, "GET", srv.URL+"/api/audit", token(t, srv.URL, "authority"), nil)
@@ -346,7 +347,7 @@ func TestAuditAPICatchesStoredEnvelopeTamper(t *testing.T) {
 	srv.Close()
 	// Tamper: flip bytes of the stored envelope in the journal on disk.
 	b, _ := os.ReadFile(dbPath)
-	s := strings.Replace(string(b), "Y2lwaGVydGV4dA==", "dGFtcGVyZWQ=", 1)
+	s := strings.Replace(string(b), "Y2lwaGVydGV4dC1maXh0dXJl", "dGFtcGVyZWQ=", 1)
 	if err := os.WriteFile(dbPath, []byte(s), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +420,7 @@ func TestBodyLimit(t *testing.T) {
 	defer srv.Close()
 	big := strings.Repeat("A", 201*1024)
 	code, _ := call(t, "POST", srv.URL+"/api/case", token(t, srv.URL, "counsellor"),
-		map[string]any{"case_id": testCaseID, "envelope": map[string]any{"algorithm": "AES-256-GCM+RSA-OAEP-SHA256", "iv": "MTIzNDU2Nzg5MDEy", "ciphertext": big, "wrapped_keys": map[string]string{"student": "d3JhcHBlZA==", "counsellor": "d3JhcHBlZA=="}}})
+		map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": map[string]any{"algorithm": "AES-256-GCM+RSA-OAEP-SHA256", "iv": "MTIzNDU2Nzg5MDEy", "ciphertext": big, "wrapped_keys": map[string]string{"student": "d3JhcHBlZA==", "counsellor": "d3JhcHBlZA=="}}})
 	if code != 400 {
 		t.Fatalf("oversize body: %d", code)
 	}
@@ -500,7 +501,7 @@ func TestAuditCatchesTruncatedChain(t *testing.T) {
 	found := false
 	for _, c := range integ["checks"].([]any) {
 		m := c.(map[string]any)
-		if m["seq"] == "coverage-referral" && m["valid"] == false {
+		if strings.HasPrefix(m["seq"].(string), "coverage-ref:") && m["valid"] == false {
 			found = true
 		}
 	}

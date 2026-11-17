@@ -7,7 +7,7 @@ import path from 'node:path';
 const tmp=await mkdtemp(path.join(os.tmpdir(),'cryptocare-ledger-'));
 const base='http://127.0.0.1:18877';
 const server=spawn('./bin/cryptocare-server',[],{env:{...process.env,CRYPTOCARE_ADDR:'127.0.0.1:18877',CRYPTOCARE_DB:path.join(tmp,'db.json'),CRYPTOCARE_WEB:path.resolve('web')},stdio:'ignore'});
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
 const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const a='a'.repeat(64),b='b'.repeat(64);
 const fixture={events:[{seq:1,event_type:'CASE_CREATED',timestamp:'2026-11-17T15:00:00Z',previous_hash:'GENESIS',event_hash:a,adapter:'local-hash-chain'},{seq:2,event_type:'CASE_NOTE_ADDED',timestamp:'2026-11-17T15:01:00Z',previous_hash:a,event_hash:b,adapter:'local-hash-chain'}],integrity:{valid:true,checks:[{seq:1,event_type:'CASE_CREATED',valid:true},{seq:2,event_type:'CASE_NOTE_ADDED',valid:true}],adapter:'local-hash-chain',warning:'Local simulation'}};
