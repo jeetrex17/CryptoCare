@@ -28,12 +28,12 @@ func TestReferralStagesCannotBeSkipped(t *testing.T) {
 		t.Fatal("counsellor skipped Authority request")
 	}
 	for _, tok := range []string{student, counsellor} {
-		code, _ = call(t, "POST", srv.URL+"/api/authority-requests", tok, map[string]any{"request_id": "request_" + testCaseID[5:], "counsellor_id": "counsellor", "message": "Request anonymous needs"})
+		code, _ = call(t, "POST", srv.URL+"/api/authority-requests", tok, map[string]any{"request_id": "request_" + testCaseID[5:], "student_id": "student", "counsellor_id": "counsellor", "message": "Request anonymous needs"})
 		if code != 403 {
 			t.Fatal("non Authority request accepted")
 		}
 	}
-	code, _ = call(t, "POST", srv.URL+"/api/authority-requests", authority, map[string]any{"request_id": "request_ffffffffffffffffffffffffffffffff", "counsellor_id": "counsellor-2", "message": "Request anonymous needs"})
+	code, _ = call(t, "POST", srv.URL+"/api/authority-requests", authority, map[string]any{"request_id": "request_ffffffffffffffffffffffffffffffff", "student_id": "student-3", "counsellor_id": "counsellor-2", "message": "Request anonymous needs"})
 	if code != 201 {
 		t.Fatal("Authority request failed")
 	}
@@ -109,7 +109,7 @@ func TestAuthorityRequestAloneDoesNotPromptStudent(t *testing.T) {
 	srv, _ := setup(t)
 	defer srv.Close()
 	createCase(t, srv.URL)
-	code, _ := call(t, "POST", srv.URL+"/api/authority-requests", token(t, srv.URL, "authority"), map[string]any{"request_id": "request_" + testCaseID[5:], "counsellor_id": "counsellor", "message": "Please obtain permission for a support update."})
+	code, _ := call(t, "POST", srv.URL+"/api/authority-requests", token(t, srv.URL, "authority"), map[string]any{"request_id": "request_" + testCaseID[5:], "student_id": "student", "counsellor_id": "counsellor", "message": "Please obtain permission for a support update."})
 	if code != 201 {
 		t.Fatal("setup")
 	}

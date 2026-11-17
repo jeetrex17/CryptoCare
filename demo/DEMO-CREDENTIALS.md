@@ -15,4 +15,4 @@ These are test accounts, not secrets or college authentication. Each student and
 
 Assignments are fixed server-controlled fixtures. There is no self-enrollment, reassignment, password recovery or real college account service. Knowing a published password permits login as that fixture account.
 
-POST /api/demo-session is disabled (404). Five wrong logins per minute per account and source IP cause subsequent attempts to return 429 until the window clears. Log out before changing accounts; separate browser profiles also work. See [current contract](HTTP-CONTRACT-v0.4.md).
+POST /api/demo-session is disabled (404). Five wrong logins per minute per account and source IP cause subsequent attempts to return 429 until the window clears. Log out before changing accounts; separate browser profiles also work. See [current contract](HTTP-CONTRACT-v0.5.md).

@@ -1,5 +1,7 @@
 # CryptoCare HTTP contract v0.4
 
+> Historical. [v0.5](HTTP-CONTRACT-v0.5.md) replaces general Authority requests with student-specific requests and server-derived counsellor routing. Authority knows the requested identity; case content still requires consent and release.
+
 This is the current local executable contract. v0.1–v0.3 documents are history. Published synthetic credentials, provisioning-server knowledge of keys, and a local hash chain remain demo limits. Bind only to loopback and use fictional data.
 
 ## Accounts and ownership

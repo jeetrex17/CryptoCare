@@ -47,6 +47,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/api/keys/public", s.auth(s.publicKeys))
 	mux.HandleFunc("/api/keys/me", s.auth(s.ownKey))
 	mux.HandleFunc("/api/login", s.login)
+	mux.HandleFunc("/api/authority-students", s.auth(s.authorityStudents))
 	mux.HandleFunc("/api/authority-requests", s.auth(s.authorityRequests))
 	mux.HandleFunc("/api/consent-request", s.auth(s.consentRequest))
 	mux.HandleFunc("/api/students", s.auth(s.studentDirectory))
@@ -168,7 +169,7 @@ func (s *Service) state(w http.ResponseWriter, r *http.Request, role string) {
 	views := []map[string]string{}
 	for _, c := range cs {
 		v := map[string]string{"case_id": c.CaseID}
-		if role != "authority" {
+		if role != "authority" || s.targetedForCase(c) {
 			v["student_id"] = c.StudentID
 			v["counsellor_id"] = c.CounsellorID
 			for _, st := range students {
@@ -376,12 +377,14 @@ func (s *Service) referral(w http.ResponseWriter, r *http.Request, role string) 
 			writeErr(w, 404, "no referral")
 			return
 		}
-		// T01 fix: the authority receives only case_id and the referral
-		// envelope, never the case envelope or case key.
-		writeJSON(w, 200, map[string]any{
-			"case_id":  rec.CaseID,
-			"envelope": json.RawMessage(rec.EnvelopeJSON),
-		})
+		// Authority receives the released response and its request reference,
+		// never the confidential case envelope or case key.
+		_, proposals := s.st.RequestSnapshot()
+		view := map[string]any{"case_id": rec.CaseID, "envelope": json.RawMessage(rec.EnvelopeJSON)}
+		if p, ok := proposals[rec.CaseID]; ok {
+			view["authority_request_id"] = p.AuthorityRequestID
+		}
+		writeJSON(w, 200, view)
 	default:
 		writeErr(w, 405, "GET or POST")
 	}

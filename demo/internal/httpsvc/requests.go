@@ -54,10 +54,18 @@ func (s *Service) authorityRequests(w http.ResponseWriter, r *http.Request, role
 			return
 		}
 		req.Message = strings.TrimSpace(req.Message)
-		if !requestIDRe.MatchString(req.RequestID) || (req.CounsellorID != "counsellor" && req.CounsellorID != "counsellor-2") || len(req.Message) == 0 || len(req.Message) > 2000 {
-			writeErr(w, 400, "request ID, counsellor and a message of 1–2000 bytes required")
+		st, found := enrolledStudent(req.StudentID)
+		if !found || !requestIDRe.MatchString(req.RequestID) || len(req.Message) == 0 || len(req.Message) > 2000 {
+			writeErr(w, 400, "known student, request ID and purpose of 1–2000 bytes required")
 			return
 		}
+		assigned := assignedTo(st.ID)
+		if req.CounsellorID != "" && req.CounsellorID != assigned {
+			writeErr(w, 403, "student must be routed to their assigned counsellor")
+			return
+		}
+		req.StudentID = st.ID
+		req.CounsellorID = assigned
 		if err := s.st.CreateAuthorityRequest(req); err != nil {
 			requestStoreError(w, err)
 			return
@@ -81,7 +89,7 @@ func (s *Service) consentRequest(w http.ResponseWriter, r *http.Request, role st
 		}
 		a, p := s.st.RequestSnapshot()
 		proposal, ok := p[c.CaseID]
-		if !ok {
+		if !ok || a[proposal.AuthorityRequestID].StudentID != c.StudentID {
 			writeJSON(w, 200, map[string]any{"request": nil})
 			return
 		}
@@ -129,7 +137,7 @@ func (s *Service) consentRequest(w http.ResponseWriter, r *http.Request, role st
 func requestStoreError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrNoRequest):
-		writeErr(w, 409, "an Authority request addressed to this counsellor is required")
+		writeErr(w, 409, "an Authority request for this exact student and assigned counsellor is required")
 	case errors.Is(err, store.ErrNotFound):
 		writeErr(w, 404, "no matching case")
 	case errors.Is(err, store.ErrConflict), errors.Is(err, store.ErrReleased):
@@ -157,4 +165,35 @@ func accountProfile(id, role string) map[string]string {
 		p["name"] = "Academic Support Office"
 	}
 	return p
+}
+
+func enrolledStudent(id string) (studentAccount, bool) {
+	for _, st := range students {
+		if st.ID == strings.TrimSpace(id) || st.StudentNumber == strings.TrimSpace(id) {
+			return st, true
+		}
+	}
+	return studentAccount{}, false
+}
+
+// Authority can select enrolled students, never infer case existence or read counselling records from the directory.
+func (s *Service) authorityStudents(w http.ResponseWriter, r *http.Request, role string) {
+	if r.Method != "GET" {
+		writeErr(w, 405, "GET only")
+		return
+	}
+	if role != "authority" {
+		writeErr(w, 403, "Authority only")
+		return
+	}
+	out := []map[string]any{}
+	for _, st := range students {
+		out = append(out, map[string]any{"id": st.ID, "name": st.Name, "student_number": st.StudentNumber, "counsellor": assignedCounsellor(st.ID)})
+	}
+	writeJSON(w, 200, map[string]any{"students": out})
+}
+func (s *Service) targetedForCase(c store.CaseRecord) bool {
+	a, p := s.st.RequestSnapshot()
+	req, ok := p[c.CaseID]
+	return ok && a[req.AuthorityRequestID].StudentID == c.StudentID && a[req.AuthorityRequestID].CounsellorID == c.CounsellorID
 }

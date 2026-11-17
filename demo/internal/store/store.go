@@ -65,6 +65,7 @@ type AuthorityRequest struct {
 	RequestID    string `json:"request_id"`
 	CounsellorID string `json:"counsellor_id"`
 	Message      string `json:"message"`
+	StudentID    string `json:"student_id,omitempty"`
 }
 type ConsentRequest struct {
 	CaseID             string `json:"case_id"`
@@ -276,7 +277,7 @@ func (s *Store) CreateReferral(caseID, envelopeJSON, actorRole, ciphertextHash s
 			return ErrConsentMismatch
 		}
 		if c.StudentID != "" {
-			if _, ok := f.ConsentRequests[caseID]; !ok {
+			if p, ok := f.ConsentRequests[caseID]; !ok || !requestTargetsCase(f, p, c) {
 				return ErrNoRequest
 			}
 		}
@@ -342,7 +343,7 @@ func (s *Store) SetConsent(caseID string, granted bool, actorRole string, envelo
 		c, _ := findCase(f, caseID)
 		if c.StudentID != "" {
 			proposal, ok := f.ConsentRequests[caseID]
-			if !ok || len(envelopes) != 2 || envelopes[1] != proposal.ProposalID {
+			if !ok || !requestTargetsCase(f, proposal, c) || len(envelopes) != 2 || envelopes[1] != proposal.ProposalID {
 				return ErrNoRequest
 			}
 		}
@@ -562,14 +563,21 @@ func (s *Store) CreateConsentRequest(req ConsentRequest, actor string) (audit.Ev
 			return ErrNotFound
 		}
 		a, ok := f.AuthorityRequests[req.AuthorityRequestID]
-		if !ok || a.CounsellorID != c.CounsellorID {
+		if !ok || a.CounsellorID != c.CounsellorID || a.StudentID != c.StudentID || a.StudentID == "" {
 			return ErrNoRequest
 		}
 		if _, released := findReferral(f, req.CaseID); released {
 			return ErrReleased
 		}
-		if _, exists := f.ConsentRequests[req.CaseID]; exists {
-			return ErrConflict
+		if old, exists := f.ConsentRequests[req.CaseID]; exists {
+			if f.AuthorityRequests[old.AuthorityRequestID].StudentID != "" {
+				return ErrConflict
+			}
+			// Keep the legacy draft and its audit commitment; a new targeted request must obtain fresh consent.
+			if old.ProposalID == req.ProposalID {
+				return ErrConflict
+			}
+			f.ConsentRequests[req.CaseID+":"+old.ProposalID] = old
 		}
 		if f.ConsentRequests == nil {
 			f.ConsentRequests = map[string]ConsentRequest{}
@@ -600,4 +608,9 @@ func AuthorityRequestHash(req AuthorityRequest) string {
 	raw, _ := json.Marshal(req)
 	h := sha256.Sum256(raw)
 	return hex.EncodeToString(h[:])
+}
+
+func requestTargetsCase(f *file, p ConsentRequest, c CaseRecord) bool {
+	a, ok := f.AuthorityRequests[p.AuthorityRequestID]
+	return ok && a.StudentID != "" && a.StudentID == c.StudentID && a.CounsellorID == c.CounsellorID
 }
