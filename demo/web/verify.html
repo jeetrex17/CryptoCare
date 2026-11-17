@@ -1,2 +1,23 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CryptoCare | Verify local chain</title><link rel="stylesheet" href="/style.css"></head><body class="verify-page"><main><header><a href="/">CryptoCare</a><a href="/">Back to workspaces</a></header><section class="intro"><h1>Verify local chain</h1></section><div id="verification" aria-live="polite">Checking current records…</div></main><script type="module" src="/verify.js"></script></body></html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CryptoCare | Verify local chain</title><link rel="stylesheet" href="/style.css"></head>
+<body class="verify-page"><main>
+<header><a href="/">CryptoCare</a><a href="/">Back to workspaces</a></header>
+<section class="intro"><div><p class="ledger-kicker">LOCAL AUDIT EXPLORER</p><h1>Verify local chain</h1><p class="ledger-intro">Linked audit events, without private records.</p></div><span class="ledger-label">Read-only · Loopback demo</span></section>
+<p class="ledger-scope">This role-neutral view shows the demo's event types, counts and append times. It does not identify your signed-in role or grant access to a workspace.</p>
+<section class="ledger-panel" aria-labelledby="chain-title">
+<div class="ledger-heading"><div><h2 id="chain-title">Audit chain</h2><p>Server-reported local checks, not independent proof.</p></div><button class="button secondary" id="refresh" type="button" aria-controls="verification">Recheck local chain</button></div>
+<div id="verification" aria-live="polite" aria-busy="true"><p class="helper">Checking current records...</p></div>
+</section>
+<section class="ledger-panel ledger-keys" aria-labelledby="keys-title"><div class="ledger-heading"><div><h2 id="keys-title">Encryption &amp; access</h2><p>Static demo policy, not the current viewer's permissions.</p></div></div>
+<p class="ledger-explainer">The browser encrypts each case, note and referral with a fresh AES-256-GCM key. RSA-OAEP-SHA256 wraps that key for its intended readers. Referrals use a separate key from the full case.</p>
+<dl class="permission-grid">
+<div><dt>Student</dt><dd>Own synthetic case and session notes. No referral decryption key.</dd></div>
+<div><dt>Counsellor</dt><dd>Case, session notes and referral. Can read the protected audit log.</dd></div>
+<div><dt>Authority</dt><dd>Anonymous referral only. No full-case or session-note access.</dd></div>
+<div><dt>Oversight</dt><dd>Protected audit metadata. No content decryption key.</dd></div>
+<div><dt>Case admin</dt><dd>Ciphertext storage inspection. No content decryption key.</dd></div>
+</dl><p class="ledger-explainer">Case and note keys are wrapped for Student + Counsellor; referral keys for Authority + Counsellor. This page displays no keys, case/note IDs, actors or record content.</p>
+</section>
+<section class="ledger-panel ledger-limits" aria-labelledby="limits-title"><h2 id="limits-title">What these checks mean</h2><p>Local hash chain, not Fabric, consensus or external anchoring. The server checks event hashes, links and current stored-record coverage. The browser displays those results; redacted data is not enough to independently recompute the full event hashes.</p><p>A local administrator can rewrite both records and audit history. Published synthetic credentials and server-provisioned keys mean this is not zero knowledge or production security. Use fictional data only.</p><p class="ledger-small">Event times show when entries were appended, not encrypted session dates. Activity metadata is available without login on loopback only. Separate workspace logins and their permissions are unchanged.</p></section>
+</main><script type="module" src="/verify.js"></script></body></html>

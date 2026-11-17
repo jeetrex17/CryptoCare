@@ -78,3 +78,6 @@ try{
  for(const secret of ['demo-student-01','demo-authority-01','demo-counsellor-01','encrypted_private_key','Bearer '])assert(!logs.includes(secret));
  assert.deepEqual(errors,[]);console.log('PASS: real Go-backed E2E flow, encrypted payloads, consent/referral, role denial, login after reload, cross-browser key unlock, nonextractable private keys, denied Authority key access, AES-GCM tamper rejection, mobile overflow. Notes encryption/date grouping/recipient boundary, Authority notes403, redacted unauthenticated Verify and no plaintext date/text in persisted journal. Audit/restart/atomicity regressions also covered by Go tests.');
 }catch(error){console.error('PAGE_ERRORS',errors);console.error(await page.locator('body').innerText());await page.screenshot({path:'evidence/live-failure.png',fullPage:true});throw error;}finally{await browser.close();child.kill();await rm(tmp,{recursive:true,force:true});}
+
+// Keep the bounded Verify negative-state suite in the normal E2E run.
+await import('./ledger.mjs');
