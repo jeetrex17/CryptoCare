@@ -23,6 +23,14 @@ try{
    await page.locator('#username').waitFor();await page.locator('#username').fill(role);await page.locator('#password').fill(passwords[role]);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.locator('#logout-btn').waitFor();
  }
  await page.goto(base);await page.locator('#login-form').waitFor();assert.equal(await page.locator('[data-role]').count(),0);
+ // UI-only polish checks: semantic labels, keyboard toggle, state reset, limits, layout.
+ assert.equal(await page.locator('label[for=username]').innerText(),'Username');assert.equal(await page.locator('label[for=password]').innerText(),'Password');
+ await page.locator('#password').fill('synthetic-toggle-check');await page.locator('#password').focus();await page.keyboard.press('Tab');assert.equal(await page.locator(':focus').getAttribute('id'),'password-toggle');
+ await page.keyboard.press('Space');assert.equal(await page.locator('#password').getAttribute('type'),'text');assert.equal(await page.locator('#password-toggle').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#password-toggle').getAttribute('aria-label'),'Hide password');assert.equal(await page.locator('#password').inputValue(),'synthetic-toggle-check');
+ await page.keyboard.press('Enter');assert.equal(await page.locator('#password').getAttribute('type'),'password');assert.equal(await page.locator('#password-toggle').getAttribute('aria-pressed'),'false');assert.equal(await page.locator('#password-toggle').getAttribute('aria-label'),'Show password');assert.equal(await page.locator('#username').inputValue(),'');
+ await page.locator('#limits-btn').focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#limits').evaluate(e=>e.open),true);await page.keyboard.press('Escape');assert.equal(await page.locator('#limits').evaluate(e=>e.open),false);await page.locator('#password').fill('');
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+ await page.setViewportSize({width:1440,height:1050});
  await page.screenshot({path:'evidence/login-desktop.png',fullPage:true});await page.setViewportSize({width:390,height:844});await page.screenshot({path:'evidence/login-mobile.png',fullPage:true});await page.setViewportSize({width:1440,height:1050});await login('counsellor');await page.getByRole('button',{name:'Encrypt & create case'}).waitFor();
  await page.screenshot({path:'evidence/live-counsellor-desktop.png',fullPage:true});
  await page.getByRole('button',{name:'Encrypt & create case'}).click();await page.getByText('Student consent needed before sharing.').waitFor();
@@ -40,6 +48,12 @@ try{
  assert.deepEqual(Object.keys(referral.envelope.wrapped_keys).sort(),['authority','counsellor']);assert.notEqual(record.envelope.wrapped_keys.counsellor,referral.envelope.wrapped_keys.counsellor);
  await login('authority');await page.getByText('A currently enrolled student needs short-term academic support.',{exact:false}).waitFor();assert.equal(await page.getByText('Maya Raman').count(),0);
  await page.screenshot({path:'evidence/live-authority-desktop.png',fullPage:true});
+ assert.equal(await page.locator('#roles #limits-btn').count(),0);assert.equal(await page.locator('.account-actions').getAttribute('aria-label'),'Workspace actions');assert.deepEqual(await page.locator('.account-actions .role-button').allTextContents(),['Refresh','Verify','Log out']);assert.equal(await page.locator('#workspace .alert').count(),0);
+ await page.locator('#refresh-btn').focus();await page.keyboard.press('Enter');await page.getByText('Academic support request',{exact:true}).waitFor();await page.locator('#refresh-btn').focus();await page.keyboard.press('Tab');assert.equal(await page.locator(':focus').innerText(),'Verify');await page.keyboard.press('Tab');assert.equal(await page.locator(':focus').getAttribute('id'),'logout-btn');
+ await page.locator('.technical summary').focus();await page.keyboard.press('Enter');await page.getByRole('button',{name:'Try to open the full case'}).click();await page.getByText('Server returned HTTP 403.').waitFor();await page.locator('.technical summary').click();
+ await page.locator('#limits-btn').click();assert.equal(await page.locator('#limits').evaluate(e=>e.open),true);await page.keyboard.press('Escape');
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert(await page.locator('.account-actions').isVisible());}
+ await page.setViewportSize({width:1440,height:1050});
  assert.equal(await page.locator('.record-value').innerText(),approvedText);
  const cryptoResult=await page.evaluate(async({record,referral})=>{
  const {open,unb64}=await import('/app.js');
