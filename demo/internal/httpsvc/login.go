@@ -8,17 +8,20 @@ import (
 	"time"
 )
 
-// demoCredential maps one synthetic persona login to its role. The
-// username is the role word; the password is a published demo string.
+// demoCredential maps each synthetic account to its role. Account identity
+// remains distinct from role; every password is a published demo fixture.
 // These are NOT secrets and NOT college authentication: they exist so the
-// demo can show one login form per role (contract delta, DEMO-CREDENTIALS.md).
+// demo can exercise several accounts sharing a role (DEMO-CREDENTIALS.md).
 var demoCredential = []struct {
 	username string
 	password string
 	role     string
 }{
 	{"student", "demo-student-01", "student"},
+	{"student-2", "demo-student-02", "student"},
+	{"student-3", "demo-student-03", "student"},
 	{"counsellor", "demo-counsellor-01", "counsellor"},
+	{"counsellor-2", "demo-counsellor-02", "counsellor"},
 	{"authority", "demo-authority-01", "authority"},
 	{"oversight", "demo-oversight-01", "oversight"},
 	{"case-admin", "demo-admin-01", "case-admin"},
@@ -28,7 +31,7 @@ var demoCredential = []struct {
 const loginNotice = "separate synthetic account login, not college authentication; synthetic data only"
 
 // loginTable tracks login failures per client for a simple rate limit:
-// 5 failures per minute per IP -> 429.
+// 5 failures per minute per account and source IP -> 429.
 type loginTable struct {
 	mu       sync.Mutex
 	failures map[string][]time.Time
@@ -105,10 +108,10 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.logins.reset(bucket)
-	tok, err := s.sessions.Issue(role)
+	tok, err := s.sessions.IssueAccount(req.Username, role)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]string{"token": tok, "role": role, "notice": loginNotice})
+	writeJSON(w, 200, map[string]string{"token": tok, "role": role, "account_id": req.Username, "notice": loginNotice})
 }

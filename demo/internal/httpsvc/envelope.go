@@ -23,6 +23,9 @@ type envelope struct {
 // rules: exact algorithm label, 12-byte IV, non-empty ciphertext, and an
 // exact wrapped-recipient set.
 func validateEnvelope(raw []byte, recipients ...string) error {
+	if err := unambiguousJSON(raw); err != nil {
+		return err
+	}
 	var e envelope
 	dec := json.NewDecoder(bytesReader(raw))
 	dec.DisallowUnknownFields()
@@ -37,8 +40,8 @@ func validateEnvelope(raw []byte, recipients ...string) error {
 		return fmt.Errorf("iv must be 12 random bytes, standard padded base64")
 	}
 	ct, err := base64.StdEncoding.DecodeString(e.Ciphertext)
-	if err != nil || len(ct) == 0 {
-		return fmt.Errorf("ciphertext must be standard padded base64")
+	if err != nil || len(ct) < 16 {
+		return fmt.Errorf("ciphertext must include a 16-byte GCM tag, standard padded base64")
 	}
 	if len(e.WrappedKeys) != len(recipients) {
 		return fmt.Errorf("wrapped_keys must be exactly %v", recipients)
@@ -48,8 +51,8 @@ func validateEnvelope(raw []byte, recipients ...string) error {
 	got := make([]string, 0, len(e.WrappedKeys))
 	for k, v := range e.WrappedKeys {
 		got = append(got, k)
-		if b, err := base64.StdEncoding.DecodeString(v); err != nil || len(b) == 0 {
-			return fmt.Errorf("wrapped key for %q must be standard padded base64", k)
+		if b, err := base64.StdEncoding.DecodeString(v); err != nil || len(b) != 256 {
+			return fmt.Errorf("wrapped key for %q must be a 256-byte RSA-2048 ciphertext, standard padded base64", k)
 		}
 	}
 	sort.Strings(got)

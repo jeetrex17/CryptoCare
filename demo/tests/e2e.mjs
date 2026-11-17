@@ -11,7 +11,7 @@ const base='http://127.0.0.1:18876';
 let child=spawn('./bin/cryptocare-server',[],{env:{...process.env,CRYPTOCARE_ADDR:'127.0.0.1:18876',CRYPTOCARE_DB:path.join(tmp,'db.json'),CRYPTOCARE_WEB:path.resolve('web')},stdio:['ignore','pipe','pipe']});
 let logs='';child.stderr.on('data',b=>logs+=b);
 for(let i=0;i<100;i++){try{await fetch(base);break;}catch{await new Promise(r=>setTimeout(r,50));}}
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
 const context=await browser.newContext({viewport:{width:1440,height:1050}});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
 let record,referral;const noteRequests=[];
 page.on('response',async response=>{if(response.request().method()==='POST'&&response.ok()){const endpoint=new URL(response.url()).pathname;if(endpoint==='/api/case')record=response.request().postDataJSON();if(endpoint==='/api/referral')referral=response.request().postDataJSON();if(endpoint==='/api/notes')noteRequests.push(response.request().postDataJSON());}});

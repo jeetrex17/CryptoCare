@@ -1,7 +1,4 @@
-// Package store is the CryptoCare demo's durable ciphertext-only
-// persistence (contract v0.1). One synthetic case and one referral per
-// presentation. The server never sees plaintext or keys; every envelope
-// is an opaque client-produced WebCrypto blob.
+// Package store persists encrypted cases, account ownership, consent commitments, and a local audit chain.
 //
 // Durability and atomicity: the journal (records + consent + audit events)
 // is rewritten on every mutation. A record mutation and its audit event
@@ -11,6 +8,7 @@ package store
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -24,13 +22,14 @@ import (
 )
 
 var (
-	ErrNotFound  = errors.New("store: record not found")
-	ErrConflict  = errors.New("store: record already exists")
-	ErrNoConsent = errors.New("store: student consent not granted")
-	ErrReleased  = errors.New("store: referral already released; consent cannot be recalled")
+	ErrNotFound        = errors.New("store: record not found")
+	ErrConflict        = errors.New("store: record already exists")
+	ErrNoConsent       = errors.New("store: student consent not granted")
+	ErrConsentMismatch = errors.New("store: referral differs from student approved envelope")
+	ErrReleased        = errors.New("store: referral already released; consent cannot be recalled")
 )
 
-// CaseRecord is the single encrypted case. Envelope is the EXACT
+// CaseRecord contains encrypted content and server-side account ownership. Envelope is the EXACT
 // serialized envelope JSON the client sent; the audit ciphertext_hash is
 // computed over these exact bytes.
 type CaseRecord struct {
@@ -39,6 +38,8 @@ type CaseRecord struct {
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 	Version      int       `json:"version"`
+	StudentID    string    `json:"student_id"`
+	CounsellorID string    `json:"counsellor_id"`
 }
 
 // ReferralRecord is the encrypted anonymous referral. It carries no owner
@@ -60,18 +61,33 @@ type NoteRecord struct {
 }
 
 type file struct {
-	Generation    string          `json:"generation"`
-	KeyBinding    string          `json:"key_binding"`
-	FormatVersion int             `json:"format_version"`
-	Case          *CaseRecord     `json:"case"`
-	Referral      *ReferralRecord `json:"referral"`
-	Notes         []NoteRecord    `json:"notes"`        // append-only session notes
-	Consent       map[string]bool `json:"consent"`      // caseID -> granted
-	AuditEvents   []audit.Event   `json:"audit_events"` // persisted hash chain
+	Generation    string                    `json:"generation"`
+	KeyBinding    string                    `json:"key_binding"`
+	FormatVersion int                       `json:"format_version"`
+	Cases         map[string]CaseRecord     `json:"cases,omitempty"`
+	Referrals     map[string]ReferralRecord `json:"referrals,omitempty"`
+	Case          *CaseRecord               `json:"case"`
+	Referral      *ReferralRecord           `json:"referral"`
+	Notes         []NoteRecord              `json:"notes"` // append-only session notes
+	Approved      map[string]string         `json:"approved_referrals,omitempty"`
+	Consent       map[string]bool           `json:"consent"`      // caseID -> granted
+	AuditEvents   []audit.Event             `json:"audit_events"` // persisted hash chain
 }
 
 func (f *file) clone() file {
 	c := *f
+	c.Approved = make(map[string]string)
+	for k, v := range f.Approved {
+		c.Approved[k] = v
+	}
+	c.Cases = make(map[string]CaseRecord)
+	for k, v := range f.Cases {
+		c.Cases[k] = v
+	}
+	c.Referrals = make(map[string]ReferralRecord)
+	for k, v := range f.Referrals {
+		c.Referrals[k] = v
+	}
 	if f.Case != nil {
 		cc := *f.Case
 		c.Case = &cc
@@ -169,25 +185,51 @@ func appendEventLocked(f *file, eventType, caseID, noteID, actorRole, ciphertext
 	return e
 }
 
-// CreateCase stores the single presentation case and its audit event
-// atomically. ErrConflict on a second case.
-func (s *Store) CreateCase(caseID, envelopeJSON, actorRole, ciphertextHash string) (audit.Event, error) {
+// CreateCase commits a case and audit event atomically. Owned cases are unique per student;
+// unowned records are supported only by historical store-level test fixtures.
+func (s *Store) CreateCase(caseID, envelopeJSON, actorRole, ciphertextHash string, owners ...string) (audit.Event, error) {
 	var ev audit.Event
 	err := s.mutate(func(f *file) error {
-		if f.Case != nil {
+		if len(owners) == 0 && f.Case != nil {
+			return ErrConflict
+		}
+		if f.Cases == nil {
+			f.Cases = map[string]CaseRecord{}
+		}
+		for _, c := range f.Cases {
+			if c.CaseID == caseID || len(owners) > 0 && c.StudentID == owners[0] {
+				return ErrConflict
+			}
+		}
+		if f.Case != nil && (f.Case.CaseID == caseID || len(owners) > 0 && f.Case.StudentID == owners[0]) {
 			return ErrConflict
 		}
 		now := time.Now().UTC()
-		f.Case = &CaseRecord{CaseID: caseID, EnvelopeJSON: envelopeJSON, CreatedAt: now, UpdatedAt: now, Version: 1}
+		rec := CaseRecord{CaseID: caseID, EnvelopeJSON: envelopeJSON, CreatedAt: now, UpdatedAt: now, Version: 1}
+		if len(owners) == 2 {
+			rec.StudentID = owners[0]
+			rec.CounsellorID = owners[1]
+		}
+		if f.Case == nil {
+			f.Case = &rec
+		} else {
+			f.Cases[caseID] = rec
+		}
 		ev = appendEventLocked(f, "CASE_CREATED", caseID, "", actorRole, ciphertextHash)
 		return nil
 	})
 	return ev, err
 }
 
-func (s *Store) GetCase() (CaseRecord, error) {
+func (s *Store) GetCase(ids ...string) (CaseRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if len(ids) > 0 {
+		if c, ok := findCase(&s.data, ids[0]); ok {
+			return c, nil
+		}
+		return CaseRecord{}, ErrNotFound
+	}
 	if s.data.Case == nil {
 		return CaseRecord{}, ErrNotFound
 	}
@@ -200,25 +242,43 @@ func (s *Store) GetCase() (CaseRecord, error) {
 func (s *Store) CreateReferral(caseID, envelopeJSON, actorRole, ciphertextHash string) (audit.Event, error) {
 	var ev audit.Event
 	err := s.mutate(func(f *file) error {
-		if f.Case == nil || f.Case.CaseID != caseID {
+		c, ok := findCase(f, caseID)
+		if !ok {
 			return ErrNotFound
 		}
-		if f.Referral != nil {
+		if _, ok := findReferral(f, caseID); ok {
 			return ErrConflict
+		}
+		if approved, ok := f.Approved[caseID]; (ok && approved != envelopeJSON) || (!ok && f.Consent[caseID] && c.StudentID != "") {
+			return ErrConsentMismatch
 		}
 		if !f.Consent[caseID] {
 			return ErrNoConsent
 		}
-		f.Referral = &ReferralRecord{CaseID: caseID, EnvelopeJSON: envelopeJSON, CreatedAt: time.Now().UTC()}
+		rec := ReferralRecord{CaseID: caseID, EnvelopeJSON: envelopeJSON, CreatedAt: time.Now().UTC()}
+		if f.Referral == nil {
+			f.Referral = &rec
+		} else {
+			if f.Referrals == nil {
+				f.Referrals = map[string]ReferralRecord{}
+			}
+			f.Referrals[caseID] = rec
+		}
 		ev = appendEventLocked(f, "CASE_REFERRED", caseID, "", actorRole, ciphertextHash)
 		return nil
 	})
 	return ev, err
 }
 
-func (s *Store) GetReferral() (ReferralRecord, error) {
+func (s *Store) GetReferral(ids ...string) (ReferralRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if len(ids) > 0 {
+		if c, ok := findReferral(&s.data, ids[0]); ok {
+			return c, nil
+		}
+		return ReferralRecord{}, ErrNotFound
+	}
 	if s.data.Referral == nil {
 		return ReferralRecord{}, ErrNotFound
 	}
@@ -228,7 +288,8 @@ func (s *Store) GetReferral() (ReferralRecord, error) {
 func (s *Store) HasReferralFor(caseID string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.data.Referral != nil && s.data.Referral.CaseID == caseID
+	_, ok := findReferral(&s.data, caseID)
+	return ok
 }
 
 // Consent returns whether consent is granted for a case (starts false).
@@ -241,21 +302,36 @@ func (s *Store) Consent(caseID string) bool {
 // SetConsent sets the consent flag and records the consent audit event in
 // one atomic mutation. Revoking after the referral exists is refused
 // (ErrReleased): an already delivered referral cannot be recalled.
-func (s *Store) SetConsent(caseID string, granted bool, actorRole string) (audit.Event, error) {
+func (s *Store) SetConsent(caseID string, granted bool, actorRole string, envelopes ...string) (audit.Event, error) {
 	var ev audit.Event
 	err := s.mutate(func(f *file) error {
-		if f.Case == nil || f.Case.CaseID != caseID {
+		if _, ok := findCase(f, caseID); !ok {
 			return ErrNotFound
 		}
-		if !granted && f.Referral != nil && f.Referral.CaseID == caseID {
+		if _, released := findReferral(f, caseID); released {
 			return ErrReleased
+		}
+		c, _ := findCase(f, caseID)
+		if granted && c.StudentID != "" && (len(envelopes) != 1 || envelopes[0] == "") {
+			return ErrConsentMismatch
+		}
+		if f.Approved == nil {
+			f.Approved = map[string]string{}
+		}
+		hash := ""
+		if granted && len(envelopes) > 0 {
+			f.Approved[caseID] = envelopes[0]
+			h := sha256.Sum256([]byte(envelopes[0]))
+			hash = hex.EncodeToString(h[:])
+		} else if !granted {
+			delete(f.Approved, caseID)
 		}
 		f.Consent[caseID] = granted
 		eventType := "REFERRAL_CONSENT_GRANTED"
 		if !granted {
 			eventType = "REFERRAL_CONSENT_REVOKED"
 		}
-		ev = appendEventLocked(f, eventType, caseID, "", actorRole, "")
+		ev = appendEventLocked(f, eventType, caseID, "", actorRole, hash)
 		return nil
 	})
 	return ev, err
@@ -277,7 +353,7 @@ func (s *Store) AuditEvents() []audit.Event {
 func (s *Store) AddNote(caseID, noteID, envelopeJSON, actorRole, ciphertextHash string) (audit.Event, error) {
 	var ev audit.Event
 	err := s.mutate(func(f *file) error {
-		if f.Case == nil || f.Case.CaseID != caseID {
+		if _, ok := findCase(f, caseID); !ok {
 			return ErrNotFound
 		}
 		for _, n := range f.Notes {
@@ -305,9 +381,8 @@ func (s *Store) NotesByCase(caseID string) []NoteRecord {
 	return out
 }
 
-// Snapshot returns the case, referral, notes, and audit chain read under
-// ONE lock, so integrity verification never sees a record and its event
-// from different points in time.
+// Snapshot retains the legacy first-record view. Multi-case consumers must use
+// AllSnapshot or VerificationSnapshot, which include every case and referral.
 func (s *Store) Snapshot() (caseRec *CaseRecord, refRec *ReferralRecord, notes []NoteRecord, events []audit.Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -330,7 +405,7 @@ func (s *Store) Snapshot() (caseRec *CaseRecord, refRec *ReferralRecord, notes [
 func (s *Store) KeyVaultState() (generation, binding string, hasRecords bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.data.Generation, s.data.KeyBinding, s.data.Case != nil || len(s.data.Notes) > 0 || s.data.Referral != nil
+	return s.data.Generation, s.data.KeyBinding, s.data.Case != nil || len(s.data.Cases) > 0 || len(s.data.Notes) > 0 || s.data.Referral != nil || len(s.data.Referrals) > 0
 }
 func (s *Store) BindKeyVault(binding string) error {
 	return s.mutate(func(f *file) error {
@@ -340,10 +415,72 @@ func (s *Store) BindKeyVault(binding string) error {
 		if f.KeyBinding != "" && f.KeyBinding != binding {
 			return errors.New("key vault does not match journal")
 		}
-		if f.KeyBinding == "" && (f.Case != nil || len(f.Notes) > 0 || f.Referral != nil) {
+		if f.KeyBinding == "" && (f.Case != nil || len(f.Cases) > 0 || len(f.Notes) > 0 || f.Referral != nil || len(f.Referrals) > 0) {
 			return errors.New("legacy records cannot adopt new keys; use --fresh")
 		}
 		f.KeyBinding = binding
 		return nil
 	})
+}
+
+func findCase(f *file, id string) (CaseRecord, bool) {
+	if f.Case != nil && f.Case.CaseID == id {
+		return *f.Case, true
+	}
+	c, ok := f.Cases[id]
+	return c, ok
+}
+func findReferral(f *file, id string) (ReferralRecord, bool) {
+	if f.Referral != nil && f.Referral.CaseID == id {
+		return *f.Referral, true
+	}
+	c, ok := f.Referrals[id]
+	return c, ok
+}
+
+// AllSnapshot returns an immutable, single-lock view for ownership filtering and integrity checks.
+func (s *Store) AllSnapshot() (cases []CaseRecord, refs []ReferralRecord, notes []NoteRecord, events []audit.Event) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.allSnapshotLocked()
+}
+func (s *Store) allSnapshotLocked() (cases []CaseRecord, refs []ReferralRecord, notes []NoteRecord, events []audit.Event) {
+	cases = []CaseRecord{}
+	refs = []ReferralRecord{}
+	if s.data.Case != nil {
+		cases = append(cases, *s.data.Case)
+	}
+	for _, c := range s.data.Cases {
+		cases = append(cases, c)
+	}
+	if s.data.Referral != nil {
+		refs = append(refs, *s.data.Referral)
+	}
+	for _, r := range s.data.Referrals {
+		refs = append(refs, r)
+	}
+	notes = append([]NoteRecord{}, s.data.Notes...)
+	events = append([]audit.Event{}, s.data.AuditEvents...)
+	return
+}
+
+func (s *Store) ApprovedReferral(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.data.Approved[id]
+}
+
+func (s *Store) VerificationSnapshot() (cases []CaseRecord, refs []ReferralRecord, notes []NoteRecord, events []audit.Event, approved map[string]string, consent map[string]bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cases, refs, notes, events = s.allSnapshotLocked()
+	approved = map[string]string{}
+	consent = map[string]bool{}
+	for k, v := range s.data.Approved {
+		approved[k] = v
+	}
+	for k, v := range s.data.Consent {
+		consent[k] = v
+	}
+	return
 }

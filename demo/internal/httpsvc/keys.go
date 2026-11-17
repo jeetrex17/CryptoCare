@@ -41,6 +41,12 @@ type keyVault struct {
 
 func (s *Service) ConfigureKeys(path string) error {
 	generation, binding, hasRecords := s.st.KeyVaultState()
+	cs, _, _, _ := s.st.AllSnapshot()
+	for _, c := range cs {
+		if assignedTo(c.StudentID) != c.CounsellorID || c.CounsellorID == "" || validateEnvelope([]byte(c.EnvelopeJSON), c.StudentID, c.CounsellorID) != nil {
+			return fmt.Errorf("legacy or invalid case ownership; restore a v0.3 journal or use --fresh")
+		}
+	}
 	if generation == "" {
 		return fmt.Errorf("legacy journal has no key generation; use --fresh")
 	}
@@ -75,7 +81,7 @@ func (s *Service) ConfigureKeys(path string) error {
 			return fmt.Errorf("key vault generation mismatch; restore paired files or use --fresh")
 		}
 		s.keys = vault.Keys
-		for _, role := range []string{"student", "counsellor", "authority"} {
+		for _, role := range []string{"student", "student-2", "student-3", "counsellor", "counsellor-2", "authority"} {
 			k, ok := s.keys[role]
 			if !ok || k.Public == "" || k.Encrypted == "" || k.Iterations != keyIterations {
 				return fmt.Errorf("invalid synthetic key vault")
@@ -126,10 +132,10 @@ func (s *Service) ConfigureKeys(path string) error {
 		if err != nil {
 			return err
 		}
-		encrypted := gcm.Seal(nil, iv, pkcs8, []byte(cred.role))
+		encrypted := gcm.Seal(nil, iv, pkcs8, []byte(cred.username))
 		clear(pkcs8)
 		clear(dk)
-		keys[cred.role] = keyFixture{b64(pub), b64(salt), b64(iv), b64(encrypted), keyIterations}
+		keys[cred.username] = keyFixture{b64(pub), b64(salt), b64(iv), b64(encrypted), keyIterations}
 	}
 	raw, err = json.Marshal(keyVault{generation, keys})
 	if err != nil {
@@ -163,8 +169,10 @@ func (s *Service) publicKeys(w http.ResponseWriter, r *http.Request, role string
 		return
 	}
 	out := map[string]string{}
-	for role, k := range s.keys {
-		out[role] = k.Public
+	for id, k := range s.keys {
+		if id == accountID(r) || role == "counsellor" && (assignedTo(id) == accountID(r) || id == "authority") || role == "student" && (id == assignedTo(accountID(r)) || id == "authority") {
+			out[id] = k.Public
+		}
 	}
 	writeJSON(w, 200, map[string]any{"public_keys": out})
 }
@@ -173,7 +181,7 @@ func (s *Service) ownKey(w http.ResponseWriter, r *http.Request, role string) {
 		writeErr(w, 405, "GET only")
 		return
 	}
-	if wanted := r.URL.Query().Get("role"); wanted != "" && wanted != role {
+	if wanted := r.URL.Query().Get("role"); wanted != "" && wanted != accountID(r) {
 		writeErr(w, 403, "another account's key is unavailable")
 		return
 	}
@@ -181,19 +189,19 @@ func (s *Service) ownKey(w http.ResponseWriter, r *http.Request, role string) {
 		writeErr(w, 403, "this account has no content decryption key")
 		return
 	}
-	k, ok := s.keys[role]
+	k, ok := s.keys[accountID(r)]
 	if !ok {
 		writeErr(w, 503, "synthetic keys not configured")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"role": role, "key": k})
+	writeJSON(w, 200, map[string]any{"role": role, "account_id": accountID(r), "key": k})
 }
 func (s *Service) sessionInfo(w http.ResponseWriter, r *http.Request, role string) {
 	if r.Method != "GET" {
 		writeErr(w, 405, "GET only")
 		return
 	}
-	writeJSON(w, 200, map[string]string{"role": role})
+	writeJSON(w, 200, map[string]string{"role": role, "account_id": accountID(r)})
 }
 func (s *Service) logout(w http.ResponseWriter, r *http.Request, role string) {
 	if r.Method != "POST" {

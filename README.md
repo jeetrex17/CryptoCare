@@ -13,9 +13,9 @@ python3 run.py --fresh
 
 Open http://localhost:8080 and sign in with a synthetic account. Requires Python 3 and Go 1.26.6+. [Demo guide](demo/DEMO.md) includes the walkthrough, tests and limitations.
 
-The v0.2 demo uses separate synthetic-account logins, role-only screens and logout. Start fresh once after updating from the older role-picker release. Published fixture credentials and server-provisioned password-encrypted keys are local-demo limits, not college authentication or zero knowledge. See [current contract](demo/HTTP-CONTRACT-v0.2.md).
+The v0.3 demo has three synthetic students, two counsellors, account-scoped case access, an assigned-student selector, and logout. One case per student; a counsellor can manage several assigned students. Start fresh once after updating from a v0.2 or older release. Published fixture credentials and server-provisioned password-encrypted keys are local-demo limits, not college authentication or zero knowledge. See [current contract](demo/HTTP-CONTRACT-v0.3.md).
 
-The runnable demo uses browser AES-GCM/RSA-OAEP encryption, ciphertext-only local storage and a persisted local hash-chain audit. On the default loopback server, `/verify` shows the redacted audit chain as linked blocks with per-block server-reported local check status and a static summary of which roles can decrypt which records; these are local consistency checks, not independent verification. It does not run Hyperledger Fabric, independent endorsements or an external anchor. The Fabric sections below describe the target design, not the current executable. No zk-SNARKs are required or implemented. Use fictional data only.
+The runnable demo uses browser AES-GCM/RSA-OAEP encryption, encrypted case content with server-side ownership metadata and a persisted local hash-chain audit. On the default loopback server, `/verify.html` shows the redacted audit chain as linked blocks with per-block server-reported local check status and a static summary of which roles can decrypt which records; these are local consistency checks, not independent verification. It does not run Hyperledger Fabric, independent endorsements or an external anchor. The Fabric sections below describe the target design, not the current executable. No zk-SNARKs are required or implemented. Use fictional data only.
 
 ## The idea
 
@@ -89,10 +89,10 @@ flowchart LR
 ## Example: referral flow
 
 1. A student discusses a support need with their counsellor.
-2. The counsellor creates a referral without direct identifying details.
-3. The encrypted referral is stored outside the blockchain.
-4. Fabric records the referral event and a hash of the encrypted referral.
-5. The Authority reads the anonymous referral and returns a support process or decision using the random case ID.
+2. The student reviews the fixed anonymous request and approves its exact encrypted envelope.
+3. The assigned counsellor decrypts and reviews that approved envelope, then releases it unchanged. The encrypted referral is stored outside the blockchain.
+4. In the target architecture, Fabric records the referral event and a hash of the encrypted referral.
+5. The Authority reads the anonymous referral. In the target workflow it returns a support process or decision using the random case ID; the current demo inbox is read-only.
 6. The counsellor explains the outcome to the student.
 
 ## Important limits
@@ -107,6 +107,7 @@ flowchart LR
 
 ## Further reading
 
+- [Threat model and validation](SECURITY.md) — tested boundaries, evidence, and residual risks.
 - [Friendly system design](system_desgin_diagramed.md) — detailed data flow, encryption, roles, and diagrams.
 - [How Fabric is used in CryptoCare](HYPERLEDGER.md) — Fabric's audit and approval role.
 - [Detailed system design](SYSTEM_DESIGN.md) — deeper technical encryption and key-management design.

@@ -1,7 +1,4 @@
-// Package httpsvc implements the CryptoCare demo policy service per HTTP
-// contract v0.1. Ciphertext-only storage; browser WebCrypto owns all
-// encryption; audit is a simulated local hash chain persisted with the
-// store (never Fabric); identity is a labeled demo role-picker harness.
+// Package httpsvc implements account-scoped encrypted case workflows for the local synthetic demo.
 package httpsvc
 
 import (
@@ -10,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -49,8 +47,10 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/api/keys/public", s.auth(s.publicKeys))
 	mux.HandleFunc("/api/keys/me", s.auth(s.ownKey))
 	mux.HandleFunc("/api/login", s.login)
+	mux.HandleFunc("/api/students", s.auth(s.studentDirectory))
 	mux.HandleFunc("/api/state", s.auth(s.state))
 	mux.HandleFunc("/api/case", s.auth(s.caseHandler))
+	mux.HandleFunc("/api/referral-preview", s.auth(s.referralPreview))
 	mux.HandleFunc("/api/consent", s.auth(s.consent))
 	mux.HandleFunc("/api/referral", s.auth(s.referral))
 	mux.HandleFunc("/api/notes", s.auth(s.notesHandler))
@@ -60,7 +60,28 @@ func (s *Service) Handler() http.Handler {
 		mux.HandleFunc("/api/public/chain", s.publicChain)
 	}
 	mux.HandleFunc("/", s.static)
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+		if s.publicEnable {
+			host := r.Host
+			if h, _, err := net.SplitHostPort(host); err == nil {
+				host = h
+			}
+			ip := net.ParseIP(host)
+			if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+				writeErr(w, 403, "loopback host required")
+				return
+			}
+		}
+		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host && origin != "https://"+r.Host {
+			writeErr(w, 403, "cross-origin request denied")
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 // --- helpers ---
@@ -88,7 +109,12 @@ func (s *Service) auth(next func(http.ResponseWriter, *http.Request, string)) ht
 			writeErr(w, 401, "invalid token")
 			return
 		}
-		next(w, r, role)
+		id, valid := s.sessions.Account(strings.TrimPrefix(h, "Bearer "))
+		if !valid {
+			writeErr(w, 401, "invalid token")
+			return
+		}
+		next(w, withAccount(r, id), role)
 	}
 }
 
@@ -103,23 +129,15 @@ func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 }
 
 func decode(w http.ResponseWriter, b []byte, v any) bool {
+	if err := unambiguousJSON(b); err != nil {
+		writeErr(w, 400, "ambiguous or malformed JSON")
+		return false
+	}
 	if err := json.Unmarshal(b, v); err != nil {
 		writeErr(w, 400, "malformed JSON")
 		return false
 	}
 	return true
-}
-
-// hasMatchingEvent reports whether the chain contains an event of the
-// given type whose recorded ciphertext hash equals the record's current
-// envelope hash.
-func hasMatchingEvent(events []audit.Event, eventType, hash string) bool {
-	for _, e := range events {
-		if e.EventType == eventType && e.CiphertextHash == hash {
-			return true
-		}
-	}
-	return false
 }
 
 // hashEnvelope is SHA-256 hex over the exact stored serialized envelope
@@ -136,30 +154,25 @@ func (s *Service) state(w http.ResponseWriter, r *http.Request, role string) {
 		writeErr(w, 405, "GET only")
 		return
 	}
-	hasCase := false
-	var caseID *string
-	if c, err := s.st.GetCase(); err == nil {
-		hasCase = true
-		id := c.CaseID
-		caseID = &id
+	cs := s.visibleCases(r, role)
+	rec, selected := s.selectedCase(r, role)
+	var id *string
+	granted, ref := false, false
+	if selected {
+		id = &rec.CaseID
+		granted = s.st.Consent(rec.CaseID)
+		ref = s.st.HasReferralFor(rec.CaseID)
 	}
-	granted := false
-	if caseID != nil {
-		granted = s.st.Consent(*caseID)
+	views := []map[string]string{}
+	for _, c := range cs {
+		v := map[string]string{"case_id": c.CaseID}
+		if role != "authority" {
+			v["student_id"] = c.StudentID
+			v["counsellor_id"] = c.CounsellorID
+		}
+		views = append(views, v)
 	}
-	hasReferral := false
-	if caseID != nil {
-		hasReferral = s.st.HasReferralFor(*caseID)
-	}
-	writeJSON(w, 200, map[string]any{
-		"role":         role,
-		"has_case":     hasCase,
-		"has_referral": hasReferral,
-		"consent": map[string]any{
-			"granted": granted,
-			"case_id": caseID,
-		},
-	})
+	writeJSON(w, 200, map[string]any{"role": role, "account_id": accountID(r), "cases": views, "has_case": selected, "has_referral": ref, "consent": map[string]any{"granted": granted, "case_id": id}})
 }
 
 func (s *Service) caseHandler(w http.ResponseWriter, r *http.Request, role string) {
@@ -174,10 +187,15 @@ func (s *Service) caseHandler(w http.ResponseWriter, r *http.Request, role strin
 			return
 		}
 		var req struct {
-			CaseID   string          `json:"case_id"`
-			Envelope json.RawMessage `json:"envelope"`
+			CaseID    string          `json:"case_id"`
+			StudentID string          `json:"student_id"`
+			Envelope  json.RawMessage `json:"envelope"`
 		}
 		if !decode(w, b, &req) {
+			return
+		}
+		if assignedTo(req.StudentID) != accountID(r) {
+			writeErr(w, 403, "select an assigned student")
 			return
 		}
 		if !caseIDRe.MatchString(req.CaseID) {
@@ -188,18 +206,18 @@ func (s *Service) caseHandler(w http.ResponseWriter, r *http.Request, role strin
 			writeErr(w, 400, "envelope required")
 			return
 		}
-		if err := validateEnvelope(req.Envelope, "student", "counsellor"); err != nil {
+		if err := validateEnvelope(req.Envelope, req.StudentID, accountID(r)); err != nil {
 			writeErr(w, 400, err.Error())
 			return
 		}
 		envJSON := string(req.Envelope)
-		ev, err := s.st.CreateCase(req.CaseID, envJSON, role, hashEnvelope(envJSON))
+		ev, err := s.st.CreateCase(req.CaseID, envJSON, role, hashEnvelope(envJSON), req.StudentID, accountID(r))
 		if errors.Is(err, store.ErrConflict) {
-			writeErr(w, 409, "a case already exists for this presentation")
+			writeErr(w, 409, "case ID or student already has a case")
 			return
 		}
 		if err != nil {
-			writeErr(w, 500, err.Error())
+			writeErr(w, 500, "internal server error")
 			return
 		}
 		writeJSON(w, 201, map[string]any{"event": ev})
@@ -208,8 +226,8 @@ func (s *Service) caseHandler(w http.ResponseWriter, r *http.Request, role strin
 			writeErr(w, 403, "only the student or counsellor reads the case")
 			return
 		}
-		rec, err := s.st.GetCase()
-		if err != nil {
+		rec, ok := s.selectedCase(r, role)
+		if !ok {
 			writeErr(w, 404, "no case")
 			return
 		}
@@ -236,13 +254,28 @@ func (s *Service) consent(w http.ResponseWriter, r *http.Request, role string) {
 		return
 	}
 	var req struct {
-		CaseID  string `json:"case_id"`
-		Granted bool   `json:"granted"`
+		CaseID   string          `json:"case_id"`
+		Granted  *bool           `json:"granted"`
+		Envelope json.RawMessage `json:"envelope"`
 	}
 	if !decode(w, b, &req) {
 		return
 	}
-	ev, err := s.st.SetConsent(req.CaseID, req.Granted, role)
+	if !s.ownsCase(w, r, role, req.CaseID) {
+		return
+	}
+	if req.Granted == nil {
+		writeErr(w, 400, "granted must be an explicit boolean")
+		return
+	}
+	c, _ := s.st.GetCase(req.CaseID)
+	if *req.Granted {
+		if err := validateEnvelope(req.Envelope, "authority", c.CounsellorID); err != nil {
+			writeErr(w, 400, "valid approved referral envelope required")
+			return
+		}
+	}
+	ev, err := s.st.SetConsent(req.CaseID, *req.Granted, role, string(req.Envelope))
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeErr(w, 404, "no matching case")
@@ -251,11 +284,11 @@ func (s *Service) consent(w http.ResponseWriter, r *http.Request, role string) {
 		writeErr(w, 409, "referral already released: an already delivered or decrypted referral cannot be recalled")
 		return
 	case err != nil:
-		writeErr(w, 500, err.Error())
+		writeErr(w, 500, "internal server error")
 		return
 	}
 	writeJSON(w, 200, map[string]any{
-		"consent": map[string]any{"granted": req.Granted, "case_id": req.CaseID},
+		"consent": map[string]any{"granted": *req.Granted, "case_id": req.CaseID},
 		"event":   ev,
 	})
 }
@@ -282,9 +315,12 @@ func (s *Service) referral(w http.ResponseWriter, r *http.Request, role string) 
 			writeErr(w, 400, "envelope required")
 			return
 		}
+		if !s.ownsCase(w, r, role, req.CaseID) {
+			return
+		}
 		// Referral recipients are exactly authority+counsellor under a
 		// different random AES key (client-side; server validates the set).
-		if err := validateEnvelope(req.Envelope, "authority", "counsellor"); err != nil {
+		if err := validateEnvelope(req.Envelope, "authority", accountID(r)); err != nil {
 			writeErr(w, 400, err.Error())
 			return
 		}
@@ -299,11 +335,14 @@ func (s *Service) referral(w http.ResponseWriter, r *http.Request, role string) 
 		case errors.Is(err, store.ErrNoConsent):
 			writeErr(w, 403, "student consent not granted")
 			return
+		case errors.Is(err, store.ErrConsentMismatch):
+			writeErr(w, 409, "referral differs from the student approved envelope")
+			return
 		case errors.Is(err, store.ErrConflict):
-			writeErr(w, 409, "a referral already exists for this presentation")
+			writeErr(w, 409, "a referral already exists for this case")
 			return
 		case err != nil:
-			writeErr(w, 500, err.Error())
+			writeErr(w, 500, "internal server error")
 			return
 		}
 		writeJSON(w, 201, map[string]any{"event": ev})
@@ -312,7 +351,12 @@ func (s *Service) referral(w http.ResponseWriter, r *http.Request, role string) 
 			writeErr(w, 403, "only the authority or counsellor reads the referral")
 			return
 		}
-		rec, err := s.st.GetReferral()
+		selected, ok := s.selectedCase(r, role)
+		if !ok {
+			writeErr(w, 404, "no referral")
+			return
+		}
+		rec, err := s.st.GetReferral(selected.CaseID)
 		if err != nil {
 			writeErr(w, 404, "no referral")
 			return
@@ -337,80 +381,38 @@ func (s *Service) auditHandler(w http.ResponseWriter, r *http.Request, role stri
 		writeErr(w, 403, "only counsellor or oversight reads the audit log")
 		return
 	}
-	// Single-lock snapshot: records and events from one point in time.
-	caseRec, refRec, notes, events := s.st.Snapshot()
-	checks := audit.CheckChain(events)
-	valid := true
-	for _, c := range checks {
-		if !c.Valid {
-			valid = false
+	events, checks, valid := s.integrity()
+	if role == "counsellor" {
+		allowed := map[string]bool{}
+		for _, c := range s.visibleCases(r, role) {
+			allowed[c.CaseID] = true
 		}
-	}
-	caseHash, referralHash := "", ""
-	caseExists, refExists := caseRec != nil, refRec != nil
-	if caseExists {
-		caseHash = hashEnvelope(caseRec.EnvelopeJSON)
-	}
-	if refExists {
-		referralHash = hashEnvelope(refRec.EnvelopeJSON)
-	}
-	// Direction 1: every ciphertext-bearing event must have an existing
-	// stored record whose CURRENT envelope hash matches. A deleted or
-	// modified record is an explicit failing check, never a skip.
-	for i, e := range events {
-		if e.CiphertextHash == "" {
-			continue
+		filtered := []audit.Event{}
+		filteredChecks := []audit.CheckResult{}
+		for i, e := range events {
+			if allowed[e.CaseID] {
+				filtered = append(filtered, e)
+				filteredChecks = append(filteredChecks, checks[i])
+			}
 		}
-		var hash string
-		var exists bool
-		switch e.EventType {
-		case "CASE_CREATED", "CASE_UPDATED":
-			hash, exists = caseHash, caseExists
-		case "CASE_REFERRED":
-			hash, exists = referralHash, refExists
-		case "CASE_NOTE_ADDED":
-			for _, n := range notes {
-				if n.NoteID == e.NoteID {
-					hash, exists = hashEnvelope(n.EnvelopeJSON), true
+		for _, check := range checks[len(events):] {
+			for id := range allowed {
+				if strings.Contains(check.Seq, id) {
+					filteredChecks = append(filteredChecks, check)
+					break
 				}
 			}
-		default:
-			continue
 		}
-		if !exists || hash != e.CiphertextHash {
-			checks[i].Valid = false
-			valid = false
-		}
-	}
-	// Direction 2: every existing stored record must have a matching
-	// successful event. A truncated or missing chain is an explicit
-	// failing coverage check.
-	if caseExists && !hasMatchingEvent(events, "CASE_CREATED", caseHash) {
-		checks = append(checks, audit.CheckResult{Seq: "coverage-case", EventType: "CASE_CREATED", Valid: false})
-		valid = false
-	}
-	if refExists && !hasMatchingEvent(events, "CASE_REFERRED", referralHash) {
-		checks = append(checks, audit.CheckResult{Seq: "coverage-referral", EventType: "CASE_REFERRED", Valid: false})
-		valid = false
-	}
-	// Direction 2 (notes): every stored note must have a matching
-	// successful CASE_NOTE_ADDED event.
-	for _, n := range notes {
-		nh := hashEnvelope(n.EnvelopeJSON)
-		if !hasMatchingNoteEvent(events, n.NoteID, nh) {
-			checks = append(checks, audit.CheckResult{Seq: "coverage-note:" + n.NoteID, EventType: "CASE_NOTE_ADDED", Valid: false})
-			valid = false
+		events = filtered
+		checks = filteredChecks
+		valid = true
+		for _, c := range checks {
+			if !c.Valid {
+				valid = false
+			}
 		}
 	}
-	writeJSON(w, 200, map[string]any{
-		"events": events,
-		"integrity": map[string]any{
-			"valid":   valid,
-			"checks":  checks,
-			"adapter": audit.AdapterName,
-			"warning": audit.Warning,
-		},
-	})
+	writeJSON(w, 200, map[string]any{"events": events, "integrity": map[string]any{"valid": valid, "checks": checks, "adapter": audit.AdapterName, "warning": audit.Warning}})
 }
 
 func (s *Service) storage(w http.ResponseWriter, r *http.Request, role string) {
@@ -422,25 +424,27 @@ func (s *Service) storage(w http.ResponseWriter, r *http.Request, role string) {
 		writeErr(w, 403, "only the case-system admin views storage")
 		return
 	}
-	var caseView, refView any
-	if c, err := s.st.GetCase(); err == nil {
-		caseView = map[string]any{"case_id": c.CaseID, "envelope": json.RawMessage(c.EnvelopeJSON)}
+	cs, rs, ns, _ := s.st.AllSnapshot()
+	cases := []any{}
+	refs := []any{}
+	notes := []any{}
+	for _, c := range cs {
+		cases = append(cases, map[string]any{"case_id": c.CaseID, "envelope": json.RawMessage(c.EnvelopeJSON)})
 	}
-	if ref, err := s.st.GetReferral(); err == nil {
-		refView = map[string]any{"case_id": ref.CaseID, "envelope": json.RawMessage(ref.EnvelopeJSON)}
+	for _, c := range rs {
+		refs = append(refs, map[string]any{"case_id": c.CaseID, "envelope": json.RawMessage(c.EnvelopeJSON)})
 	}
-	noteViews := []any{}
-	if c, err := s.st.GetCase(); err == nil {
-		for _, n := range s.st.NotesByCase(c.CaseID) {
-			noteViews = append(noteViews, map[string]any{"case_id": n.CaseID, "note_id": n.NoteID, "envelope": json.RawMessage(n.EnvelopeJSON)})
-		}
+	for _, c := range ns {
+		notes = append(notes, map[string]any{"case_id": c.CaseID, "note_id": c.NoteID, "envelope": json.RawMessage(c.EnvelopeJSON)})
 	}
-	writeJSON(w, 200, map[string]any{
-		"case":     caseView,
-		"referral": refView,
-		"notes":    noteViews,
-		"notice":   "ciphertext only: no raw keys, real user IDs, note dates or text, or identity stored",
-	})
+	var cv, rv any
+	if len(cases) > 0 {
+		cv = cases[0]
+	}
+	if len(refs) > 0 {
+		rv = refs[0]
+	}
+	writeJSON(w, 200, map[string]any{"case": cv, "referral": rv, "cases": cases, "referrals": refs, "notes": notes, "notice": "ciphertext only; ownership metadata is restricted to care participants"})
 }
 
 // notesHandler dispatches /api/notes by method (contract v0.1.2).

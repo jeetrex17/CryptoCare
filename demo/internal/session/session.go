@@ -24,6 +24,7 @@ func ValidRole(role string) bool {
 
 type entry struct {
 	role     string
+	account  string
 	expires  time.Time
 	lastUsed time.Time
 }
@@ -32,8 +33,9 @@ type Manager struct {
 	byToken map[string]entry
 }
 
-func NewManager() *Manager { return &Manager{byToken: map[string]entry{}} }
-func (m *Manager) Issue(role string) (string, error) {
+func NewManager() *Manager                           { return &Manager{byToken: map[string]entry{}} }
+func (m *Manager) Issue(role string) (string, error) { return m.IssueAccount(role, role) }
+func (m *Manager) IssueAccount(account, role string) (string, error) {
 	if !ValidRole(role) {
 		return "", fmt.Errorf("unknown role %q", role)
 	}
@@ -49,7 +51,7 @@ func (m *Manager) Issue(role string) (string, error) {
 			delete(m.byToken, token)
 		}
 	}
-	m.byToken[tok] = entry{role, time.Now().Add(8 * time.Hour), time.Now()}
+	m.byToken[tok] = entry{role: role, account: account, expires: time.Now().Add(8 * time.Hour), lastUsed: time.Now()}
 	return tok, nil
 }
 func (m *Manager) Role(token string) (string, bool) {
@@ -68,3 +70,13 @@ func (m *Manager) Role(token string) (string, bool) {
 	return e.role, true
 }
 func (m *Manager) Revoke(token string) { m.mu.Lock(); defer m.mu.Unlock(); delete(m.byToken, token) }
+
+func (m *Manager) Account(token string) (string, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.byToken[token]
+	if !ok || time.Now().After(e.expires) || time.Since(e.lastUsed) > 60*time.Minute {
+		return "", false
+	}
+	return e.account, true
+}

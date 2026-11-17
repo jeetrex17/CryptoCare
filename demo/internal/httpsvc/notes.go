@@ -41,9 +41,13 @@ func (s *Service) addNote(w http.ResponseWriter, r *http.Request, role string) {
 		writeErr(w, 400, "envelope required")
 		return
 	}
+	if !s.ownsCase(w, r, role, req.CaseID) {
+		return
+	}
+	c, _ := s.st.GetCase(req.CaseID)
 	// Same envelope shape and exact recipient set as the case envelope;
 	// the browser uses a fresh AES key and IV per note.
-	if err := validateEnvelope(req.Envelope, "student", "counsellor"); err != nil {
+	if err := validateEnvelope(req.Envelope, c.StudentID, c.CounsellorID); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
@@ -57,7 +61,7 @@ func (s *Service) addNote(w http.ResponseWriter, r *http.Request, role string) {
 		writeErr(w, 409, "duplicate note_id")
 		return
 	case err != nil:
-		writeErr(w, 500, err.Error())
+		writeErr(w, 500, "internal server error")
 		return
 	}
 	writeJSON(w, 201, map[string]any{"event": ev})
@@ -77,9 +81,7 @@ func (s *Service) listNotes(w http.ResponseWriter, r *http.Request, role string)
 		writeErr(w, 400, "case_id is required")
 		return
 	}
-	rec, err := s.st.GetCase()
-	if err != nil || rec.CaseID != caseID {
-		writeErr(w, 404, "no matching case")
+	if !s.ownsCase(w, r, role, caseID) {
 		return
 	}
 	type noteView struct {
