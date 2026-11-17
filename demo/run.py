@@ -10,7 +10,10 @@ subprocess.run(['go','build','-o',str(exe),'./cmd/cryptocare-server'],cwd=root,c
 data=root/'data';data.mkdir(exist_ok=True)
 db=str(pathlib.Path(tempfile.mkdtemp(prefix='cryptocare-demo-'))/'db.json') if a.fresh else str(data/'synthetic-demo.json')
 env={**os.environ,'CRYPTOCARE_ADDR':f'127.0.0.1:{a.port}','CRYPTOCARE_DB':db,'CRYPTOCARE_WEB':str(root/'web')}
-print(f'Open http://localhost:{a.port} and sign in with a synthetic account. Synthetic data only.',flush=True)
+url=f'http://localhost:{a.port}'
+# OSC 8 is an explicit hyperlink in compatible terminals; redirected logs stay plain.
+link=f'\033]8;;{url}\033\\{url}\033]8;;\033\\' if sys.stdout.isatty() and os.environ.get('TERM')!='dumb' else url
+print(f'Open {link} and sign in with a synthetic account. Synthetic data only.',flush=True)
 print('Accounts: see DEMO-CREDENTIALS.md. Log out before changing accounts. Separate browsers work.',flush=True)
 try:subprocess.run([str(exe)],cwd=root,env=env,check=True)
 except KeyboardInterrupt:pass
