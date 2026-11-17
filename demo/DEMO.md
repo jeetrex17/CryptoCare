@@ -48,4 +48,15 @@ The browser test starts its own isolated server/database. It checks encrypted pa
 - Human review is required for indirect identifiers in referrals. The direct-identifier check is deliberately limited.
 - Do not expose the server or enter real student/health data. No production readiness claim.
 
-Append-only dated notes and a redacted local verification page are planned follow-up work, not part of this pinned baseline.
+## Append-only session notes and local Verify
+
+After creating a case, the counsellor can append session notes with a date. The browser encrypts both date and text with a fresh AES key and IV and wraps that key only for student and counsellor. Both can read notes; only the counsellor can append. The initial case note stays unchanged. Notes display latest session date first and retain insertion order for a shared date. No edit, delete or server-side date filtering exists.
+
+The role-entry page links to `/verify.html`. It requires no bearer token and shows a redacted local audit response. The backend enables `/api/public/chain` only for a loopback bind. It exposes event types and append times, chain hashes and check status, but no case/note IDs, actor roles, ciphertext hashes, keys or envelopes. It is a server-reported current-store check, not independent proof or an external anchor. The exact warning is shown on the Verify page.
+
+Additional browser checks cover three encrypted session notes, stable date grouping, student read-only UI, Authority read/write403, distinct note IVs and wrapped keys, absent date/text in the persisted journal, and redacted unauthenticated Verify on desktop/mobile. Go tests cover notes restart, duplicate validation, recipient sets, tamper/deletion/missing-event coverage and nonloopback refusal.
+
+
+## Referral consent preview
+
+Before approval, Student sees the exact fixed request and its destination, Authority / academic support office. Name, student ID, full case and session notes are excluded. Counsellor reviews the same read-only text and the browser sends that shared request, not an editable field. Changing the request requires a future proposal/reapproval workflow. This small demonstration does not claim production content-bound authorization: the backend's policy gate is a case-level boolean under sample role sessions.

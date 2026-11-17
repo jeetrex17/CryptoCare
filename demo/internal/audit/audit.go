@@ -28,6 +28,7 @@ const Genesis = "GENESIS"
 type Event struct {
 	EventID        string `json:"event_id"`
 	CaseID         string `json:"case_id"`
+	NoteID         string `json:"note_id,omitempty"` // contract v0.1.2: CASE_NOTE_ADDED only
 	EventType      string `json:"event_type"`
 	ActorRole      string `json:"actor_role"`
 	Timestamp      string `json:"timestamp"`
@@ -46,6 +47,7 @@ func HashEvent(e Event) string {
 	b, _ := json.Marshal(struct {
 		EventID        string `json:"event_id"`
 		CaseID         string `json:"case_id"`
+		NoteID         string `json:"note_id,omitempty"`
 		EventType      string `json:"event_type"`
 		ActorRole      string `json:"actor_role"`
 		Timestamp      string `json:"timestamp"`
@@ -53,16 +55,18 @@ func HashEvent(e Event) string {
 		CiphertextHash string `json:"ciphertext_hash,omitempty"`
 		PreviousHash   string `json:"previous_hash"`
 		Adapter        string `json:"adapter"`
-	}{e.EventID, e.CaseID, e.EventType, e.ActorRole, e.Timestamp, e.Version, e.CiphertextHash, e.PreviousHash, e.Adapter})
+	}{e.EventID, e.CaseID, e.NoteID, e.EventType, e.ActorRole, e.Timestamp, e.Version, e.CiphertextHash, e.PreviousHash, e.Adapter})
 	h.Write(b)
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// NewEvent builds the next event in a chain.
-func NewEvent(seq int, eventType, caseID, actorRole, ciphertextHash, prevHash string) Event {
+// NewEvent builds the next event in a chain. noteID is empty except for
+// CASE_NOTE_ADDED events (contract v0.1.2).
+func NewEvent(seq int, eventType, caseID, noteID, actorRole, ciphertextHash, prevHash string) Event {
 	e := Event{
 		EventID:        eventID(seq),
 		CaseID:         caseID,
+		NoteID:         noteID,
 		EventType:      eventType,
 		ActorRole:      actorRole,
 		Timestamp:      time.Now().UTC().Format(time.RFC3339Nano),

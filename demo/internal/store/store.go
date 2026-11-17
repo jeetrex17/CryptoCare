@@ -47,12 +47,23 @@ type ReferralRecord struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 
+// NoteRecord is one append-only encrypted session note (contract v0.1.2).
+// The session date and text live inside the envelope ciphertext; the
+// server never stores either in plaintext.
+type NoteRecord struct {
+	NoteID       string    `json:"note_id"`
+	CaseID       string    `json:"case_id"`
+	EnvelopeJSON string    `json:"envelope_json"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
 type file struct {
 	FormatVersion int             `json:"format_version"`
 	Case          *CaseRecord     `json:"case"`
 	Referral      *ReferralRecord `json:"referral"`
-	Consent       map[string]bool `json:"consent"`       // caseID -> granted
-	AuditEvents   []audit.Event   `json:"audit_events"`  // persisted hash chain
+	Notes         []NoteRecord    `json:"notes"`        // append-only session notes
+	Consent       map[string]bool `json:"consent"`      // caseID -> granted
+	AuditEvents   []audit.Event   `json:"audit_events"` // persisted hash chain
 }
 
 func (f *file) clone() file {
@@ -73,6 +84,9 @@ func (f *file) clone() file {
 	events := make([]audit.Event, len(f.AuditEvents))
 	copy(events, f.AuditEvents)
 	c.AuditEvents = events
+	notes := make([]NoteRecord, len(f.Notes))
+	copy(notes, f.Notes)
+	c.Notes = notes
 	return c
 }
 
@@ -136,12 +150,12 @@ func (s *Store) mutate(fn func(*file) error) error {
 }
 
 // appendEventLocked chains the next audit event onto the journal.
-func appendEventLocked(f *file, eventType, caseID, actorRole, ciphertextHash string) audit.Event {
+func appendEventLocked(f *file, eventType, caseID, noteID, actorRole, ciphertextHash string) audit.Event {
 	prev := audit.Genesis
 	if n := len(f.AuditEvents); n > 0 {
 		prev = f.AuditEvents[n-1].EventHash
 	}
-	e := audit.NewEvent(len(f.AuditEvents)+1, eventType, caseID, actorRole, ciphertextHash, prev)
+	e := audit.NewEvent(len(f.AuditEvents)+1, eventType, caseID, noteID, actorRole, ciphertextHash, prev)
 	f.AuditEvents = append(f.AuditEvents, e)
 	return e
 }
@@ -156,7 +170,7 @@ func (s *Store) CreateCase(caseID, envelopeJSON, actorRole, ciphertextHash strin
 		}
 		now := time.Now().UTC()
 		f.Case = &CaseRecord{CaseID: caseID, EnvelopeJSON: envelopeJSON, CreatedAt: now, UpdatedAt: now, Version: 1}
-		ev = appendEventLocked(f, "CASE_CREATED", caseID, actorRole, ciphertextHash)
+		ev = appendEventLocked(f, "CASE_CREATED", caseID, "", actorRole, ciphertextHash)
 		return nil
 	})
 	return ev, err
@@ -187,7 +201,7 @@ func (s *Store) CreateReferral(caseID, envelopeJSON, actorRole, ciphertextHash s
 			return ErrNoConsent
 		}
 		f.Referral = &ReferralRecord{CaseID: caseID, EnvelopeJSON: envelopeJSON, CreatedAt: time.Now().UTC()}
-		ev = appendEventLocked(f, "CASE_REFERRED", caseID, actorRole, ciphertextHash)
+		ev = appendEventLocked(f, "CASE_REFERRED", caseID, "", actorRole, ciphertextHash)
 		return nil
 	})
 	return ev, err
@@ -232,7 +246,7 @@ func (s *Store) SetConsent(caseID string, granted bool, actorRole string) (audit
 		if !granted {
 			eventType = "REFERRAL_CONSENT_REVOKED"
 		}
-		ev = appendEventLocked(f, eventType, caseID, actorRole, "")
+		ev = appendEventLocked(f, eventType, caseID, "", actorRole, "")
 		return nil
 	})
 	return ev, err
@@ -247,10 +261,45 @@ func (s *Store) AuditEvents() []audit.Event {
 	return out
 }
 
-// Snapshot returns the case, referral, and audit chain read under ONE
-// lock, so integrity verification never sees a record and its event from
-// different points in time.
-func (s *Store) Snapshot() (caseRec *CaseRecord, refRec *ReferralRecord, events []audit.Event) {
+// AddNote appends one session note and its CASE_NOTE_ADDED audit event in
+// ONE locked mutation (contract v0.1.2). ErrNotFound when the case does
+// not exist, ErrConflict on a duplicate note_id: no event is appended in
+// either case.
+func (s *Store) AddNote(caseID, noteID, envelopeJSON, actorRole, ciphertextHash string) (audit.Event, error) {
+	var ev audit.Event
+	err := s.mutate(func(f *file) error {
+		if f.Case == nil || f.Case.CaseID != caseID {
+			return ErrNotFound
+		}
+		for _, n := range f.Notes {
+			if n.NoteID == noteID {
+				return ErrConflict
+			}
+		}
+		f.Notes = append(f.Notes, NoteRecord{NoteID: noteID, CaseID: caseID, EnvelopeJSON: envelopeJSON, CreatedAt: time.Now().UTC()})
+		ev = appendEventLocked(f, "CASE_NOTE_ADDED", caseID, noteID, actorRole, ciphertextHash)
+		return nil
+	})
+	return ev, err
+}
+
+// NotesByCase returns a copy of a case's notes in creation order.
+func (s *Store) NotesByCase(caseID string) []NoteRecord {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []NoteRecord{}
+	for _, n := range s.data.Notes {
+		if n.CaseID == caseID {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// Snapshot returns the case, referral, notes, and audit chain read under
+// ONE lock, so integrity verification never sees a record and its event
+// from different points in time.
+func (s *Store) Snapshot() (caseRec *CaseRecord, refRec *ReferralRecord, notes []NoteRecord, events []audit.Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.data.Case != nil {
@@ -263,5 +312,7 @@ func (s *Store) Snapshot() (caseRec *CaseRecord, refRec *ReferralRecord, events 
 	}
 	events = make([]audit.Event, len(s.data.AuditEvents))
 	copy(events, s.data.AuditEvents)
-	return caseRec, refRec, events
+	notes = make([]NoteRecord, len(s.data.Notes))
+	copy(notes, s.data.Notes)
+	return caseRec, refRec, notes, events
 }
