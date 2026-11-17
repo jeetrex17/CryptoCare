@@ -17,6 +17,8 @@ Open [CryptoCare](http://localhost:8080). Requires Python 3 and Go 1.26.6+. Use 
 
 The default command keeps using `demo/data/synthetic-demo.json` and its matching key file. `--fresh` deliberately creates a separate empty temporary database on each run; it does not delete older cases. This v0.5 update does **not** require `--fresh` for v0.3/v0.4 data. Restart the server after updating. Use `python3 run.py --db /path/to/your/db.json` to resume a particular earlier database; the launcher prints its exact resume command. See the [demo guide](demo/DEMO.md).
 
+The interface uses compact forms, bordered paper cards and nearby actions. Unsent text is protected when navigating within the workspace; Verify opens separately. This UI update needs only a browser reload, with no data reset. See [workspace controls](demo/DEMO.md#using-the-workspace).
+
 ## The workflow
 
 ```mermaid
