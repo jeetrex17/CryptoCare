@@ -152,3 +152,90 @@ func TestLegacyUnrequestedApprovalRequiresNewFlow(t *testing.T) {
 		t.Fatal("legacy upgrade audit invalid")
 	}
 }
+
+func TestDraftRevisionRequiresFreshConsentAndKeepsHistory(t *testing.T) {
+	srv, db := setup(t)
+	createCase(t, srv.URL)
+	requestConsent(t, srv.URL, testCaseID, "student", "counsellor")
+	counsellor, student := token(t, srv.URL, "counsellor"), token(t, srv.URL, "student")
+	old := "proposal_" + testCaseID[5:]
+	next := "proposal_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	request := map[string]any{"case_id": testCaseID, "proposal_id": next, "replaces_proposal_id": old, "authority_request_id": "request_" + testCaseID[5:], "envelope": makeEnvelope("student", "counsellor")}
+	for _, tok := range []string{student, token(t, srv.URL, "authority"), tokenWithPassword(t, srv.URL, "counsellor-2")} {
+		code, _ := call(t, "POST", srv.URL+"/api/consent-request", tok, request)
+		if code != 403 && code != 404 {
+			t.Fatalf("wrong account revised: %d", code)
+		}
+	}
+	code, _ := call(t, "POST", srv.URL+"/api/consent-request", counsellor, request)
+	if code != 201 {
+		t.Fatalf("pending revision rejected: %d", code)
+	}
+	approve := map[string]any{"case_id": testCaseID, "proposal_id": old, "granted": true, "envelope": makeEnvelope("authority", "counsellor")}
+	code, _ = call(t, "POST", srv.URL+"/api/consent", student, approve)
+	if code != 409 {
+		t.Fatal("stale student approval accepted")
+	}
+	request["proposal_id"] = "proposal_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	code, _ = call(t, "POST", srv.URL+"/api/consent-request", counsellor, request)
+	if code != 409 {
+		t.Fatal("stale editor overwrote revision")
+	}
+	approve["proposal_id"] = next
+	code, _ = call(t, "POST", srv.URL+"/api/consent", student, approve)
+	if code != 200 {
+		t.Fatal("fresh consent rejected")
+	}
+	request["replaces_proposal_id"] = next
+	code, _ = call(t, "POST", srv.URL+"/api/consent-request", counsellor, request)
+	if code != 409 {
+		t.Fatal("approved response changed")
+	}
+	approve["granted"] = false
+	code, _ = call(t, "POST", srv.URL+"/api/consent", student, approve)
+	if code != 200 {
+		t.Fatal("revoke rejected")
+	}
+	request["proposal_id"] = old
+	code, _ = call(t, "POST", srv.URL+"/api/consent-request", counsellor, request)
+	if code != 409 {
+		t.Fatal("archived proposal identity reused")
+	}
+	request["proposal_id"] = "proposal_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	code, _ = call(t, "POST", srv.URL+"/api/consent-request", counsellor, request)
+	if code != 201 {
+		t.Fatal("revoked response could not be revised")
+	}
+	code, _ = call(t, "POST", srv.URL+"/api/referral", counsellor, map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
+	if code != 403 {
+		t.Fatalf("release without fresh consent returned %d", code)
+	}
+	srv.Close()
+	srv = reopen(t, db)
+	defer srv.Close()
+	student, counsellor = token(t, srv.URL, "student"), token(t, srv.URL, "counsellor")
+	_, b := call(t, "GET", srv.URL+"/api/consent-request", student, nil)
+	if b["request"].(map[string]any)["proposal_id"] != request["proposal_id"] {
+		t.Fatal("revision lost on restart")
+	}
+	_, b = call(t, "GET", srv.URL+"/api/audit", token(t, srv.URL, "oversight"), nil)
+	if b["integrity"].(map[string]any)["valid"] != true {
+		t.Fatal("revision history invalid")
+	}
+	approve["proposal_id"] = request["proposal_id"]
+	approve["granted"] = true
+	code, _ = call(t, "POST", srv.URL+"/api/consent", student, approve)
+	if code != 200 {
+		t.Fatal("revised approval rejected")
+	}
+	code, _ = call(t, "POST", srv.URL+"/api/referral", counsellor, map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
+	if code != 201 {
+		t.Fatalf("release failed %d", code)
+	}
+	request["replaces_proposal_id"] = request["proposal_id"]
+	request["proposal_id"] = "proposal_cccccccccccccccccccccccccccccccc"
+	code, _ = call(t, "POST", srv.URL+"/api/consent-request", counsellor, request)
+	if code != 409 {
+		t.Fatal("released response changed")
+	}
+}

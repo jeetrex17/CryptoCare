@@ -555,7 +555,7 @@ func (s *Store) CreateAuthorityRequest(req AuthorityRequest) error {
 		return nil
 	})
 }
-func (s *Store) CreateConsentRequest(req ConsentRequest, actor string) (audit.Event, error) {
+func (s *Store) CreateConsentRequest(req ConsentRequest, actor string, replaces ...string) (audit.Event, error) {
 	var ev audit.Event
 	err := s.mutate(func(f *file) error {
 		c, ok := findCase(f, req.CaseID)
@@ -569,15 +569,23 @@ func (s *Store) CreateConsentRequest(req ConsentRequest, actor string) (audit.Ev
 		if _, released := findReferral(f, req.CaseID); released {
 			return ErrReleased
 		}
+		// A proposal identity is immutable, including archived revisions.
+		for _, prior := range f.ConsentRequests {
+			if prior.ProposalID == req.ProposalID {
+				return ErrConflict
+			}
+		}
 		if old, exists := f.ConsentRequests[req.CaseID]; exists {
 			if f.AuthorityRequests[old.AuthorityRequestID].StudentID != "" {
-				return ErrConflict
+				// Compare-and-swap prevents a stale editor overwriting a newer draft.
+				if f.Consent[req.CaseID] || len(replaces) != 1 || replaces[0] != old.ProposalID || req.AuthorityRequestID != old.AuthorityRequestID {
+					return ErrConflict
+				}
 			}
-			// Keep the legacy draft and its audit commitment; a new targeted request must obtain fresh consent.
-			if old.ProposalID == req.ProposalID {
-				return ErrConflict
-			}
+			// Retain every encrypted revision and its audit commitment.
 			f.ConsentRequests[req.CaseID+":"+old.ProposalID] = old
+		} else if len(replaces) > 0 && replaces[0] != "" {
+			return ErrConflict
 		}
 		if f.ConsentRequests == nil {
 			f.ConsentRequests = map[string]ConsentRequest{}
