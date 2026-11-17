@@ -1,0 +1,14 @@
+{
+  "name": "cryptocare-demo-tests",
+  "version": "1.0.0",
+  "description": "Browser tests for the synthetic CryptoCare demo",
+  "scripts": {
+    "test": "node tests/e2e.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  },
+  "private": true
+}
