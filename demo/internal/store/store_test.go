@@ -59,14 +59,20 @@ func TestConcurrentConsentReferralRace(t *testing.T) {
 		if _, err := s.CreateCase("case_a", "env1", "counsellor", "h1", "student", "counsellor"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.SetConsent("case_a", true, "student", "renv"); err != nil {
+		if err := s.CreateAuthorityRequest(AuthorityRequest{RequestID: "request_a", CounsellorID: "counsellor", Message: "generic"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.CreateConsentRequest(ConsentRequest{CaseID: "case_a", ProposalID: "proposal_a", AuthorityRequestID: "request_a", EnvelopeJSON: "draft"}, "counsellor"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.SetConsent("case_a", true, "student", "renv", "proposal_a"); err != nil {
 			t.Fatal(err)
 		}
 		var wg sync.WaitGroup
 		var refErr, revErr error
 		wg.Add(2)
 		go func() { defer wg.Done(); _, refErr = s.CreateReferral("case_a", "renv", "counsellor", "h2") }()
-		go func() { defer wg.Done(); _, revErr = s.SetConsent("case_a", false, "student") }()
+		go func() { defer wg.Done(); _, revErr = s.SetConsent("case_a", false, "student", "", "proposal_a") }()
 		wg.Wait()
 		hasRef := s.HasReferralFor("case_a")
 		granted := s.Consent("case_a")

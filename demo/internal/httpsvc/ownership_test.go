@@ -79,8 +79,9 @@ func TestAccountOwnershipAcrossAllCaseRoutes(t *testing.T) {
 		if code != 404 {
 			t.Fatal("unreleased referral visible")
 		}
+		requestConsent(t, srv.URL, id, owner, counsellor)
 		approved := makeEnvelope("authority", counsellor)
-		code, b := call(t, "POST", srv.URL+"/api/consent", tokens[owner], map[string]any{"case_id": id, "granted": true, "envelope": approved})
+		code, b := call(t, "POST", srv.URL+"/api/consent", tokens[owner], map[string]any{"case_id": id, "proposal_id": "proposal_" + id[5:], "granted": true, "envelope": approved})
 		if code != 200 {
 			t.Fatalf("approve: %d %v", code, b)
 		}

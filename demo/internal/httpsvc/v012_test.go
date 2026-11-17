@@ -286,7 +286,7 @@ func TestPublicChainShapeAndRedaction(t *testing.T) {
 		t.Fatalf("warning text: %v", integ["warning"])
 	}
 	events := body["events"].([]any)
-	if len(events) != 4 {
+	if len(events) != 6 {
 		t.Fatalf("events: %d", len(events))
 	}
 	wantEventKeys := map[string]bool{"seq": true, "event_type": true, "timestamp": true, "previous_hash": true, "event_hash": true, "adapter": true}

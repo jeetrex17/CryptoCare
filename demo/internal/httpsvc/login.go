@@ -85,7 +85,10 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 		Username string `json:"username"`
 		Password string `json:"password"`
 	}
-	if !decode(w, b, &req) || req.Username == "" || req.Password == "" {
+	if !decode(w, b, &req) {
+		return
+	}
+	if req.Username == "" || req.Password == "" {
 		writeErr(w, 400, "username and password required")
 		return
 	}
@@ -113,5 +116,5 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]string{"token": tok, "role": role, "account_id": req.Username, "notice": loginNotice})
+	writeJSON(w, 200, map[string]any{"token": tok, "role": role, "account_id": req.Username, "notice": loginNotice, "profile": accountProfile(req.Username, role)})
 }

@@ -26,6 +26,7 @@ var (
 	ErrConflict        = errors.New("store: record already exists")
 	ErrNoConsent       = errors.New("store: student consent not granted")
 	ErrConsentMismatch = errors.New("store: referral differs from student approved envelope")
+	ErrNoRequest       = errors.New("store: no matching consent request")
 	ErrReleased        = errors.New("store: referral already released; consent cannot be recalled")
 )
 
@@ -60,7 +61,21 @@ type NoteRecord struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 
+type AuthorityRequest struct {
+	RequestID    string `json:"request_id"`
+	CounsellorID string `json:"counsellor_id"`
+	Message      string `json:"message"`
+}
+type ConsentRequest struct {
+	CaseID             string `json:"case_id"`
+	ProposalID         string `json:"proposal_id"`
+	AuthorityRequestID string `json:"authority_request_id"`
+	EnvelopeJSON       string `json:"envelope_json"`
+}
 type file struct {
+	AuthorityRequests map[string]AuthorityRequest `json:"authority_requests,omitempty"`
+	ConsentRequests   map[string]ConsentRequest   `json:"consent_requests,omitempty"`
+
 	Generation    string                    `json:"generation"`
 	KeyBinding    string                    `json:"key_binding"`
 	FormatVersion int                       `json:"format_version"`
@@ -76,6 +91,14 @@ type file struct {
 
 func (f *file) clone() file {
 	c := *f
+	c.AuthorityRequests = make(map[string]AuthorityRequest)
+	for k, v := range f.AuthorityRequests {
+		c.AuthorityRequests[k] = v
+	}
+	c.ConsentRequests = make(map[string]ConsentRequest)
+	for k, v := range f.ConsentRequests {
+		c.ConsentRequests[k] = v
+	}
 	c.Approved = make(map[string]string)
 	for k, v := range f.Approved {
 		c.Approved[k] = v
@@ -252,6 +275,11 @@ func (s *Store) CreateReferral(caseID, envelopeJSON, actorRole, ciphertextHash s
 		if approved, ok := f.Approved[caseID]; (ok && approved != envelopeJSON) || (!ok && f.Consent[caseID] && c.StudentID != "") {
 			return ErrConsentMismatch
 		}
+		if c.StudentID != "" {
+			if _, ok := f.ConsentRequests[caseID]; !ok {
+				return ErrNoRequest
+			}
+		}
 		if !f.Consent[caseID] {
 			return ErrNoConsent
 		}
@@ -312,7 +340,13 @@ func (s *Store) SetConsent(caseID string, granted bool, actorRole string, envelo
 			return ErrReleased
 		}
 		c, _ := findCase(f, caseID)
-		if granted && c.StudentID != "" && (len(envelopes) != 1 || envelopes[0] == "") {
+		if c.StudentID != "" {
+			proposal, ok := f.ConsentRequests[caseID]
+			if !ok || len(envelopes) != 2 || envelopes[1] != proposal.ProposalID {
+				return ErrNoRequest
+			}
+		}
+		if granted && c.StudentID != "" && (len(envelopes) < 1 || envelopes[0] == "") {
 			return ErrConsentMismatch
 		}
 		if f.Approved == nil {
@@ -470,10 +504,18 @@ func (s *Store) ApprovedReferral(id string) string {
 	return s.data.Approved[id]
 }
 
-func (s *Store) VerificationSnapshot() (cases []CaseRecord, refs []ReferralRecord, notes []NoteRecord, events []audit.Event, approved map[string]string, consent map[string]bool) {
+func (s *Store) VerificationSnapshot() (cases []CaseRecord, refs []ReferralRecord, notes []NoteRecord, events []audit.Event, approved map[string]string, consent map[string]bool, authorityRequests map[string]AuthorityRequest, consentRequests map[string]ConsentRequest) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cases, refs, notes, events = s.allSnapshotLocked()
+	authorityRequests = map[string]AuthorityRequest{}
+	consentRequests = map[string]ConsentRequest{}
+	for k, v := range s.data.AuthorityRequests {
+		authorityRequests[k] = v
+	}
+	for k, v := range s.data.ConsentRequests {
+		consentRequests[k] = v
+	}
 	approved = map[string]string{}
 	consent = map[string]bool{}
 	for k, v := range s.data.Approved {
@@ -483,4 +525,79 @@ func (s *Store) VerificationSnapshot() (cases []CaseRecord, refs []ReferralRecor
 		consent[k] = v
 	}
 	return
+}
+
+// RequestSnapshot reads administrative requests and confidential consent drafts atomically.
+func (s *Store) RequestSnapshot() (map[string]AuthorityRequest, map[string]ConsentRequest) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := map[string]AuthorityRequest{}
+	p := map[string]ConsentRequest{}
+	for k, v := range s.data.AuthorityRequests {
+		a[k] = v
+	}
+	for k, v := range s.data.ConsentRequests {
+		p[k] = v
+	}
+	return a, p
+}
+func (s *Store) CreateAuthorityRequest(req AuthorityRequest) error {
+	return s.mutate(func(f *file) error {
+		if f.AuthorityRequests == nil {
+			f.AuthorityRequests = map[string]AuthorityRequest{}
+		}
+		if _, ok := f.AuthorityRequests[req.RequestID]; ok {
+			return ErrConflict
+		}
+		f.AuthorityRequests[req.RequestID] = req
+		appendEventLocked(f, "AUTHORITY_REQUEST_CREATED", "", req.RequestID, "authority", AuthorityRequestHash(req))
+		return nil
+	})
+}
+func (s *Store) CreateConsentRequest(req ConsentRequest, actor string) (audit.Event, error) {
+	var ev audit.Event
+	err := s.mutate(func(f *file) error {
+		c, ok := findCase(f, req.CaseID)
+		if !ok {
+			return ErrNotFound
+		}
+		a, ok := f.AuthorityRequests[req.AuthorityRequestID]
+		if !ok || a.CounsellorID != c.CounsellorID {
+			return ErrNoRequest
+		}
+		if _, released := findReferral(f, req.CaseID); released {
+			return ErrReleased
+		}
+		if _, exists := f.ConsentRequests[req.CaseID]; exists {
+			return ErrConflict
+		}
+		if f.ConsentRequests == nil {
+			f.ConsentRequests = map[string]ConsentRequest{}
+		}
+		f.ConsentRequests[req.CaseID] = req
+		// A v0.3 approval without an explicit request cannot silently authorize this new draft.
+		delete(f.Approved, req.CaseID)
+		if f.Consent[req.CaseID] {
+			f.Consent[req.CaseID] = false
+			appendEventLocked(f, "REFERRAL_CONSENT_REVOKED", req.CaseID, "", actor, "")
+		}
+		ev = appendEventLocked(f, "REFERRAL_CONSENT_REQUESTED", req.CaseID, req.ProposalID, actor, ConsentRequestHash(req, a))
+		return nil
+	})
+	return ev, err
+}
+
+func ConsentRequestHash(req ConsentRequest, source AuthorityRequest) string {
+	raw, _ := json.Marshal(struct {
+		Proposal ConsentRequest
+		Source   AuthorityRequest
+	}{req, source})
+	h := sha256.Sum256(raw)
+	return hex.EncodeToString(h[:])
+}
+
+func AuthorityRequestHash(req AuthorityRequest) string {
+	raw, _ := json.Marshal(req)
+	h := sha256.Sum256(raw)
+	return hex.EncodeToString(h[:])
 }
