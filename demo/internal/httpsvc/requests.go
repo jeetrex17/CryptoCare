@@ -106,6 +106,7 @@ func (s *Service) consentRequest(w http.ResponseWriter, r *http.Request, role st
 		var req struct {
 			CaseID             string          `json:"case_id"`
 			ProposalID         string          `json:"proposal_id"`
+			ReplacesProposalID string          `json:"replaces_proposal_id"`
 			AuthorityRequestID string          `json:"authority_request_id"`
 			Envelope           json.RawMessage `json:"envelope"`
 		}
@@ -124,7 +125,7 @@ func (s *Service) consentRequest(w http.ResponseWriter, r *http.Request, role st
 			writeErr(w, 400, err.Error())
 			return
 		}
-		ev, err := s.st.CreateConsentRequest(store.ConsentRequest{CaseID: req.CaseID, ProposalID: req.ProposalID, AuthorityRequestID: req.AuthorityRequestID, EnvelopeJSON: string(req.Envelope)}, role)
+		ev, err := s.st.CreateConsentRequest(store.ConsentRequest{CaseID: req.CaseID, ProposalID: req.ProposalID, AuthorityRequestID: req.AuthorityRequestID, EnvelopeJSON: string(req.Envelope)}, role, req.ReplacesProposalID)
 		if err != nil {
 			requestStoreError(w, err)
 			return
@@ -141,7 +142,7 @@ func requestStoreError(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrNotFound):
 		writeErr(w, 404, "no matching case")
 	case errors.Is(err, store.ErrConflict), errors.Is(err, store.ErrReleased):
-		writeErr(w, 409, "request already exists or referral is released")
+		writeErr(w, 409, "draft is approved, released, duplicated or out of date; reload before editing")
 	default:
 		writeErr(w, 500, "internal server error")
 	}
