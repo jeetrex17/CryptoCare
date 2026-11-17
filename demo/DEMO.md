@@ -9,7 +9,7 @@ cd demo
 python3 run.py
 ```
 
-Open http://localhost:8080 in the laptop browser. No npm, CDN, secrets or external service is needed to present after Go is installed. Leave the terminal running. Use `--port 8081` if port 8080 is occupied. The launcher prints a local address; paste it in the browser if the terminal does not make it clickable.
+Open [CryptoCare](http://localhost:8080) in the laptop browser. No npm, CDN, secrets or external service is needed to present after Go is installed. Leave the terminal running. Use `--port 8081` if port 8080 is occupied. The launcher prints a local address; paste it in the browser if the terminal does not make it clickable.
 
 This v0.5 update binds Authority requests to a selected enrolled student and derives the assigned counsellor on the server. Authority knows that identity; confidential case summaries and meeting notes remain protected. Existing v0.3 case data and keys remain compatible; restart the server after updating. Start with `--fresh` once after updating from the v0.2 or older demo. Old all-persona browser keys cannot decrypt new records or be migrated silently. `--fresh` creates a new temporary DB and matching key vault, leaving old files alone. Without `--fresh`, the runner uses demo/data/synthetic-demo.json and its adjacent .keys.json vault. Keep those files together. A normal restart of a v0.5 pair retains records/keys and requires signing in again. A different browser can now decrypt for its own account after login. Missing/mismatched files fail startup rather than replace keys. Restore the matching pair or use `--fresh`.
 
@@ -24,6 +24,16 @@ python3 run.py --db /path/to/your/db.json
 ## Presenter accounts
 
 See DEMO-CREDENTIALS.md for all eight published fixture usernames/passwords. These are not secrets or real user accounts. Use Counsellor first, then log out before signing in as another account, or use separate browser profiles for simultaneous role views. A role has its own screen; permissions additionally require the signed-in account to own the case or be its assigned counsellor. Refresh workspace fetches updates for the same account. Browser reload requires signing in again. Logout revokes the server token and clears the page. Server tokens expire after 60 minutes without API activity and 8 hours absolutely; the browser conservatively signs out after one hour total. Sign in again if a rehearsal runs longer. Five wrong password attempts temporarily block that username on this source IP; wait one minute before retrying, or demonstrate another account meanwhile. There is no heartbeat polling to extend the idle limit.
+
+## Using the workspace
+
+The compact sign-in form keeps Show beside the Password label and supports Enter, keyboard navigation and a Caps Lock warning. Failed sign-in keeps the username and clears the password. Account names and roles remain visible after sign-in; students see their assigned counsellor above their case.
+
+Choose a student in the case picker, or use **+ New case** for another eligible assigned student. Sharing actions come before the long case record. Authority sees released responses first, with **+ New request** beside the response picker. Extra explanations and raw storage details can be expanded when needed.
+
+Refresh, switching cases, starting another case and logging out warn before discarding typed, unsent text. Browser navigation also requests confirmation where supported. Drafts are held only in the current page, with no automatic save or recovery after leaving. Verify opens a separate tab so it does not abandon an unsent form.
+
+This interface update changes no database format or server policy. Reload the browser to load it; do not use `--fresh` to apply visual changes. A full reload requires signing in again.
 
 ## Rehearsal
 
@@ -59,3 +69,5 @@ npm test
 ```
 
 Browser tests create a temporary loopback server and remove its synthetic data. Screenshots go under evidence/. Backend tests cover the prior policy/storage/audit suite plus account login, throttling, expiry/logout replay, wrong-account key denial, fixture encryption, paired generation binding and no-overwrite restarts. Browser E2E covers the full case/meeting-notes/consent/response/audit/Verify flow with real crypto, separate-browser Student access, no role switching, mobile layout, nonextractable private keys and tamper rejection.
+
+Usability regression tests additionally cover reachable password controls, failed-login focus, independent crypto helper arguments, unsent-draft navigation, save focus/date retention, separate audit tabs, reduced motion and viewport widths from 320 to 1920 pixels.
