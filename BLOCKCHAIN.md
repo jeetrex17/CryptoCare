@@ -7,6 +7,20 @@ The blockchain is a private college network. It is not a replacement for college
 authentication: students log in through the college application, and the
 application communicates with Fabric on their behalf.
 
+> **Status: target design, not the shipped demo.** The runnable demo in
+> `demo/` does not run Fabric, chaincode, endorsement policies or private
+> data collections. It uses separate account-bound synthetic logins with
+> per-account password-encrypted key fixtures instead of a shared browser
+> keyring, and it records audit events in a persisted local hash chain
+> (`adapter = local-hash-chain`). The loopback-only `/verify` page shows the
+> redacted chain as linked blocks (sequence, event type, append timestamp,
+> previous and current hash) with per-block server-reported local checks and
+> a static summary of which roles can decrypt which records. A local
+> administrator can rewrite both records and audit history; there are no real
+> endorsements, org signatures or external anchors. See `demo/DEMO.md` and
+> `demo/HTTP-CONTRACT-v0.2.md` for the implemented contract. Everything below
+> remains the target design for a real deployment.
+
 ---
 
 ## 1 · Why Fabric and not an EVM chain
@@ -272,6 +286,11 @@ Three lines of channel configuration carrying the entire security argument of th
 ---
 
 ## 9 · What to demo
+
+These demos describe the target Fabric build; the commands below do not exist
+in the current runnable demo. For the shipped local demo, follow the
+walkthrough in [`demo/DEMO.md`](demo/DEMO.md): account sign-in, consent,
+referral, audit and the loopback `/verify` local-chain page.
 
 | Demo | Command shape | What it proves |
 |---|---|---|

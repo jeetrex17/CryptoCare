@@ -15,7 +15,7 @@ Open http://localhost:8080 and sign in with a synthetic account. Requires Python
 
 The v0.2 demo uses separate synthetic-account logins, role-only screens and logout. Start fresh once after updating from the older role-picker release. Published fixture credentials and server-provisioned password-encrypted keys are local-demo limits, not college authentication or zero knowledge. See [current contract](demo/HTTP-CONTRACT-v0.2.md).
 
-The runnable demo uses browser AES-GCM/RSA-OAEP encryption, ciphertext-only local storage and a persisted local hash-chain audit. It does not run Hyperledger Fabric, independent endorsements or an external anchor. The Fabric sections below describe the target design, not the current executable. No zk-SNARKs are required or implemented. Use fictional data only.
+The runnable demo uses browser AES-GCM/RSA-OAEP encryption, ciphertext-only local storage and a persisted local hash-chain audit. On the default loopback server, `/verify` shows the redacted audit chain as linked blocks with per-block server-reported local check status and a static summary of which roles can decrypt which records; these are local consistency checks, not independent verification. It does not run Hyperledger Fabric, independent endorsements or an external anchor. The Fabric sections below describe the target design, not the current executable. No zk-SNARKs are required or implemented. Use fictional data only.
 
 ## The idea
 
@@ -101,7 +101,7 @@ flowchart LR
 - An authorised person can copy information they are already allowed to read.
 - Referrals must avoid accidental identifying details.
 - Emergency identity disclosure is outside the basic MVP and must require a formal college policy and independent approval.
-- The runnable local implementation is in `demo/`. It uses sample role sessions and a shared browser keyring, not production authentication or isolated user devices.
+- The runnable local implementation is in `demo/`. It uses separate account-bound synthetic logins with per-account password-encrypted key fixtures rather than sample role sessions or a shared browser keyring; it is still not production authentication or isolated user devices. The demo server provisions the fixture keys and knows their published passwords, so this is not zero knowledge.
 - Local records survive normal restart; the JSON snapshot uses rename but does not fsync, so power-loss/crash durability is not promised.
 - Current local audit checks detect inconsistent records/history, but an administrator controlling both can rewrite them.
 
