@@ -4,6 +4,17 @@
 
 CryptoCare helps a counsellor arrange academic or welfare support for a student **without automatically revealing the student's identity** to the receiving office.
 
+## Run the local demo
+
+```sh
+cd demo
+python3 run.py --fresh
+```
+
+Open http://localhost:8080 in the same browser profile. Requires Python 3 and Go 1.26.6+. [Demo guide](demo/DEMO.md) includes the walkthrough, tests and limitations.
+
+The runnable demo uses browser AES-GCM/RSA-OAEP encryption, ciphertext-only local storage and a persisted local hash-chain audit. It does not run Hyperledger Fabric, independent endorsements or an external anchor. The Fabric sections below describe the target design, not the current executable. No zk-SNARKs are required or implemented. Use fictional data only.
+
 ## The idea
 
 Counselling needs trust, so the counsellor knows the student. Privacy becomes important when support must be requested from another college office.
@@ -88,7 +99,9 @@ flowchart LR
 - An authorised person can copy information they are already allowed to read.
 - Referrals must avoid accidental identifying details.
 - Emergency identity disclosure is outside the basic MVP and must require a formal college policy and independent approval.
-- The current repository contains design documentation; the working prototype is the next phase.
+- The runnable local implementation is in `demo/`. It uses sample role sessions and a shared browser keyring, not production authentication or isolated user devices.
+- Local records survive normal restart; the JSON snapshot uses rename but does not fsync, so power-loss/crash durability is not promised.
+- Current local audit checks detect inconsistent records/history, but an administrator controlling both can rewrite them.
 
 ## Further reading
 
