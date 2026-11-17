@@ -9,8 +9,7 @@ function render(data){
  const events=data.events;
  if(events.some((e,i)=>!e||e.seq!==i+1||typeof e.event_type!=='string'||!e.event_type||typeof e.timestamp!=='string'||!Number.isFinite(Date.parse(e.timestamp))||!hash(e.event_hash)||!(hash(e.previous_hash)||e.previous_hash==='GENESIS')||e.adapter!=='local-hash-chain'))throw new Error('Unexpected event data. No result can be confirmed.');
  const checks=Array.isArray(data.integrity.checks)?data.integrity.checks:[];
- const knownTypes=new Set(events.map(e=>e.event_type));
- const malformed=!Array.isArray(data.integrity.checks)||checks.some(c=>!c||typeof c.valid!=='boolean'||typeof c.event_type!=='string'||(c.seq!==undefined&&(!Number.isInteger(c.seq)||c.seq<1||c.seq>events.length))||(c.seq===undefined&&c.event_type!=='COVERAGE_CHECK')||(c.seq!==undefined&&!knownTypes.has(c.event_type)));
+ const malformed=!Array.isArray(data.integrity.checks)||checks.some(c=>!c||typeof c.valid!=='boolean'||typeof c.event_type!=='string'||(c.seq!==undefined&&(!Number.isInteger(c.seq)||c.seq<1||c.seq>events.length))||(c.seq===undefined&&c.event_type!=='COVERAGE_CHECK')||(c.seq!==undefined&&events[c.seq-1]?.event_type!==c.event_type));
  const statuses=events.map(e=>{
   const matches=checks.filter(c=>c?.seq===e.seq&&c.event_type===e.event_type);
   if(matches.some(c=>c.valid===false))return 'failed';
