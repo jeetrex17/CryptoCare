@@ -9,3 +9,4 @@
 
 /* Enterprise sans typography, reversible presentation refinement. */
 body,button,input,textarea,h1,h2,h3,.avatar,.integrity-big{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif}h1{font-size:28px;font-weight:600;letter-spacing:-.3px}h2{font-size:21px;font-weight:600}.entry-card h2{font-size:20px}.integrity-big{font-size:25px;font-weight:600}@media(max-width:650px){h1{font-size:25px}}
+.notes-area{margin:22px 0;max-width:1100px}.note-date{font-size:13px;margin:16px 0 8px;color:#355e52}.session-note{white-space:pre-wrap;border-bottom:1px solid var(--line);padding-bottom:18px;font-size:13px}.notes-area form{border-top:1px solid var(--line);margin-top:23px;padding-top:22px}.verify-link,a{color:#216f61}.verify-page main{margin:0 auto;max-width:1100px;padding-bottom:40px}.verify-page header{gap:20px}.chain-event{margin-bottom:12px}summary{cursor:pointer;font-size:12px;color:#3e6558;margin:14px 0}.record-label,.case-id,.event small{color:#576f64}
