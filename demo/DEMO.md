@@ -60,3 +60,9 @@ Additional browser checks cover three encrypted session notes, stable date group
 ## Referral consent preview
 
 Before approval, Student sees the exact fixed request and its destination, Authority / academic support office. Name, student ID, full case and session notes are excluded. Counsellor reviews the same read-only text and the browser sends that shared request, not an editable field. Changing the request requires a future proposal/reapproval workflow. This small demonstration does not claim production content-bound authorization: the backend's policy gate is a case-level boolean under sample role sessions.
+
+## Optional fixture login route
+
+The UI uses `/api/demo-session` for role entry. An optional `/api/login` route also accepts the published synthetic fixture personas in [DEMO-CREDENTIALS.md](DEMO-CREDENTIALS.md). These are not secrets or college authentication. Login failures are limited to five per minute per client. Neither route is production identity management.
+
+JSON snapshots use a temporary-file rename and survive tested normal restarts. No fsync is performed; power-loss/crash durability is not guaranteed. No zk-SNARKs are needed or implemented.
