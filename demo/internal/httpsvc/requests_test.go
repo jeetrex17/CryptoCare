@@ -239,3 +239,60 @@ func TestDraftRevisionRequiresFreshConsentAndKeepsHistory(t *testing.T) {
 		t.Fatal("released response changed")
 	}
 }
+
+func TestAuthorityRequestProgressDoesNotExposePendingContent(t *testing.T) {
+	srv, _ := setup(t)
+	defer srv.Close()
+	createCase(t, srv.URL)
+	authority, counsellor, student := token(t, srv.URL, "authority"), token(t, srv.URL, "counsellor"), token(t, srv.URL, "student")
+	rid := "request_" + testCaseID[5:]
+	code, _ := call(t, "POST", srv.URL+"/api/authority-requests", authority, map[string]any{"request_id": rid, "student_id": "student", "message": "Purpose-specific support request"})
+	if code != 201 {
+		t.Fatal("request setup")
+	}
+	check := func(want string, released bool) {
+		t.Helper()
+		_, b := call(t, "GET", srv.URL+"/api/authority-requests", authority, nil)
+		r := b["requests"].([]any)[0].(map[string]any)
+		if r["status"] != want {
+			t.Fatalf("status %v want %s", r["status"], want)
+		}
+		for _, key := range []string{"envelope", "proposal_id", "case_id", "consent"} {
+			if _, ok := r[key]; ok {
+				t.Fatal("pending detail exposed", key)
+			}
+		}
+		_, hasCase := r["released_case_id"]
+		if hasCase != released {
+			t.Fatal("case association exposed before release")
+		}
+	}
+	check("requested", false)
+	pid := "proposal_" + testCaseID[5:]
+	code, _ = call(t, "POST", srv.URL+"/api/consent-request", counsellor, map[string]any{"case_id": testCaseID, "proposal_id": pid, "authority_request_id": rid, "envelope": makeEnvelope("student", "counsellor")})
+	if code != 201 {
+		t.Fatal("draft setup")
+	}
+	check("awaiting_consent", false)
+	approve := map[string]any{"case_id": testCaseID, "proposal_id": pid, "granted": true, "envelope": makeEnvelope("authority", "counsellor")}
+	code, _ = call(t, "POST", srv.URL+"/api/consent", student, approve)
+	if code != 200 {
+		t.Fatal("consent setup")
+	}
+	check("approved", false)
+	approve["granted"] = false
+	call(t, "POST", srv.URL+"/api/consent", student, approve)
+	check("awaiting_consent", false)
+	approve["granted"] = true
+	call(t, "POST", srv.URL+"/api/consent", student, approve)
+	call(t, "POST", srv.URL+"/api/referral", counsellor, map[string]any{"case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
+	check("released", true)
+	code, _ = call(t, "GET", srv.URL+"/api/authority-requests", student, nil)
+	if code != 403 {
+		t.Fatal("student read Authority directory")
+	}
+	_, b := call(t, "GET", srv.URL+"/api/session", student, nil)
+	if b["profile"].(map[string]any)["name"] != "Maya Raman" {
+		t.Fatal("resume profile must be server derived")
+	}
+}

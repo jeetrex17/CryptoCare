@@ -201,7 +201,7 @@ func (s *Service) sessionInfo(w http.ResponseWriter, r *http.Request, role strin
 		writeErr(w, 405, "GET only")
 		return
 	}
-	writeJSON(w, 200, map[string]string{"role": role, "account_id": accountID(r)})
+	writeJSON(w, 200, map[string]any{"role": role, "account_id": accountID(r), "profile": accountProfile(accountID(r), role)})
 }
 func (s *Service) logout(w http.ResponseWriter, r *http.Request, role string) {
 	if r.Method != "POST" {

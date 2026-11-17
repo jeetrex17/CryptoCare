@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Browser tests for the synthetic CryptoCare demo",
   "scripts": {
-    "test": "node tests/e2e.mjs && node tests/ownership.mjs && node tests/targeting.mjs && node tests/usability.mjs && node tests/revisions.mjs"
+    "test": "node tests/workspace.mjs && node tests/ledger.mjs"
   },
   "keywords": [],
   "author": "",

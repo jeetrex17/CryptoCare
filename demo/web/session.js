@@ -1,0 +1,9 @@
+// Reload continuity for one signed-in account per tab. Never store passwords,
+// plaintext records, or exportable private-key bytes.
+const marker='cryptocare-tab-session-v1',database='cryptocare-tab-keys-v1';
+async function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open(database,1);r.onupgradeneeded=()=>r.result.createObjectStore('sessions');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+async function transaction(mode,fn){const d=await db();try{return await new Promise((resolve,reject)=>{const t=d.transaction('sessions',mode),s=t.objectStore('sessions');let value;fn(s,v=>value=v);t.oncomplete=()=>resolve(value);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||new Error('Session storage unavailable.'));});}finally{d.close();}}
+async function prune(){await transaction('readwrite',s=>{const r=s.openCursor();r.onsuccess=()=>{const c=r.result;if(c){if(!c.value.expires||c.value.expires<=Date.now())c.delete();c.continue();}};});}
+export async function clearSession(){let ref;try{ref=JSON.parse(sessionStorage.getItem(marker));}catch{}sessionStorage.removeItem(marker);if(ref?.id)await transaction('readwrite',s=>s.delete(ref.id));}
+export async function saveSession(session,keys){await clearSession();await prune();const id=crypto.randomUUID(),expires=Date.now()+60*60*1000;await transaction('readwrite',s=>s.put({account:session.account_id,role:session.role,keys,expires},id));sessionStorage.setItem(marker,JSON.stringify({id,token:session.token,expires}));return expires;}
+export async function readSession(){await prune();let ref;try{ref=JSON.parse(sessionStorage.getItem(marker));}catch{}if(!ref?.id||!ref.token||ref.expires<=Date.now()){await clearSession();return null;}const entry=await transaction('readonly',(s,set)=>{const r=s.get(ref.id);r.onsuccess=()=>set(r.result);});if(!entry||entry.expires!==ref.expires){await clearSession();return null;}return {...entry,token:ref.token};}

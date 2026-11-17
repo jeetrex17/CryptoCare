@@ -31,14 +31,33 @@ func (s *Service) authorityRequests(w http.ResponseWriter, r *http.Request, role
 	}
 	switch r.Method {
 	case "GET":
-		all, _ := s.st.RequestSnapshot()
-		out := []store.AuthorityRequest{}
+		_, refs, _, _, _, consent, all, proposals := s.st.VerificationSnapshot()
+		out := []map[string]any{}
 		for _, req := range all {
 			if role == "authority" || req.CounsellorID == accountID(r) {
-				out = append(out, req)
+				status, releasedCase := "requested", ""
+				for key, proposal := range proposals {
+					if key == proposal.CaseID && proposal.AuthorityRequestID == req.RequestID {
+						status = "awaiting_consent"
+						if consent[proposal.CaseID] {
+							status = "approved"
+						}
+					}
+				}
+				for _, ref := range refs {
+					if proposals[ref.CaseID].AuthorityRequestID == req.RequestID {
+						status = "released"
+						releasedCase = ref.CaseID
+					}
+				}
+				item := map[string]any{"request_id": req.RequestID, "student_id": req.StudentID, "counsellor_id": req.CounsellorID, "message": req.Message, "status": status}
+				if releasedCase != "" {
+					item["released_case_id"] = releasedCase
+				}
+				out = append(out, item)
 			}
 		}
-		sort.Slice(out, func(i, j int) bool { return out[i].RequestID < out[j].RequestID })
+		sort.Slice(out, func(i, j int) bool { return out[i]["request_id"].(string) < out[j]["request_id"].(string) })
 		writeJSON(w, 200, map[string]any{"requests": out})
 	case "POST":
 		if role != "authority" {
