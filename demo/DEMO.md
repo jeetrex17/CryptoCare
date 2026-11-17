@@ -73,3 +73,5 @@ Browser tests create a temporary loopback server and remove its synthetic data. 
 Usability regression tests additionally cover reachable password controls, failed-login focus, independent crypto helper arguments, unsent-draft navigation, save focus/date retention, separate audit tabs, reduced motion and viewport widths from 320 to 1920 pixels.
 
 Counsellors can edit a response while it is awaiting consent or after consent is revoked. Each sent revision gets a new proposal ID and requires fresh approval. Approved and released responses cannot be edited. Earlier encrypted revisions remain in the audit history. Authority already knows the requested identity; review limits the response to information needed for its purpose rather than requiring anonymity.
+
+Typography is bundled locally: Source Sans 3 for the interface and Source Code Pro for technical labels/code. Font licenses and upstream sources are in `demo/licenses/`. No external font service is required. Response review text is boxed separately from approval actions, and revision actions wrap with consistent gaps on narrow screens.
