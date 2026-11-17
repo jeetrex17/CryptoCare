@@ -42,6 +42,7 @@ try{
  payload=structuredClone(fixture);payload.integrity.checks.pop();await recheck();await page.getByText('Check status unavailable.',{exact:true}).waitFor();assert.equal(await page.locator('.block-status.unknown').count(),1);
  payload=structuredClone(fixture);delete payload.integrity.checks;await recheck();assert.equal(await page.locator('.block-status.unknown').count(),2);
  payload=structuredClone(fixture);payload.integrity.checks.push({...payload.integrity.checks[0]});await recheck();assert.equal(await page.locator('.block-status.unknown').count(),1);
+ payload=structuredClone(fixture);payload.integrity.checks.push({seq:1,event_type:'CASE_NOTE_ADDED',valid:true});await recheck();await page.getByText('Check status unavailable.',{exact:true}).waitFor();
  payload=structuredClone(fixture);payload.integrity.checks[0].valid='true';await recheck();await page.getByText('Check status unavailable.',{exact:true}).waitFor();
  payload=structuredClone(fixture);payload.events[0].event_hash='bad';await recheck();await page.getByText('Verification unavailable.',{exact:true}).waitFor();assert.equal(await page.locator('.block-status.passed').count(),0);
  mode='invalid';await recheck();await page.getByText('Verification unavailable.',{exact:true}).waitFor();
