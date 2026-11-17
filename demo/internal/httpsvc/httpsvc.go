@@ -26,14 +26,18 @@ const maxBody = 200 * 1024 // 200 KiB per contract
 var caseIDRe = regexp.MustCompile(`^case_[0-9a-f]{32}$`)
 
 type Service struct {
-	st       *store.Store
-	sessions *session.Manager
-	webDir   string
-	logins   *loginTable
+	st           *store.Store
+	sessions     *session.Manager
+	webDir       string
+	logins       *loginTable
+	publicEnable bool
 }
 
-func New(st *store.Store, webDir string) *Service {
-	return &Service{st: st, sessions: session.NewManager(), webDir: webDir, logins: newLoginTable()}
+// New builds the service. The public chain view (contract v0.1.2) is
+// enabled only when bindAddr is loopback; otherwise the route does not
+// exist (fail closed).
+func New(st *store.Store, webDir, bindAddr string) *Service {
+	return &Service{st: st, sessions: session.NewManager(), webDir: webDir, logins: newLoginTable(), publicEnable: isLoopbackBind(bindAddr)}
 }
 
 func (s *Service) Handler() http.Handler {
@@ -44,8 +48,12 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/api/case", s.auth(s.caseHandler))
 	mux.HandleFunc("/api/consent", s.auth(s.consent))
 	mux.HandleFunc("/api/referral", s.auth(s.referral))
+	mux.HandleFunc("/api/notes", s.auth(s.notesHandler))
 	mux.HandleFunc("/api/audit", s.auth(s.auditHandler))
 	mux.HandleFunc("/api/storage", s.auth(s.storage))
+	if s.publicEnable {
+		mux.HandleFunc("/api/public/chain", s.publicChain)
+	}
 	mux.HandleFunc("/", s.static)
 	return mux
 }
@@ -348,7 +356,7 @@ func (s *Service) auditHandler(w http.ResponseWriter, r *http.Request, role stri
 		return
 	}
 	// Single-lock snapshot: records and events from one point in time.
-	caseRec, refRec, events := s.st.Snapshot()
+	caseRec, refRec, notes, events := s.st.Snapshot()
 	checks := audit.CheckChain(events)
 	valid := true
 	for _, c := range checks {
@@ -378,6 +386,12 @@ func (s *Service) auditHandler(w http.ResponseWriter, r *http.Request, role stri
 			hash, exists = caseHash, caseExists
 		case "CASE_REFERRED":
 			hash, exists = referralHash, refExists
+		case "CASE_NOTE_ADDED":
+			for _, n := range notes {
+				if n.NoteID == e.NoteID {
+					hash, exists = hashEnvelope(n.EnvelopeJSON), true
+				}
+			}
 		default:
 			continue
 		}
@@ -396,6 +410,15 @@ func (s *Service) auditHandler(w http.ResponseWriter, r *http.Request, role stri
 	if refExists && !hasMatchingEvent(events, "CASE_REFERRED", referralHash) {
 		checks = append(checks, audit.CheckResult{Seq: "coverage-referral", EventType: "CASE_REFERRED", Valid: false})
 		valid = false
+	}
+	// Direction 2 (notes): every stored note must have a matching
+	// successful CASE_NOTE_ADDED event.
+	for _, n := range notes {
+		nh := hashEnvelope(n.EnvelopeJSON)
+		if !hasMatchingNoteEvent(events, n.NoteID, nh) {
+			checks = append(checks, audit.CheckResult{Seq: "coverage-note:" + n.NoteID, EventType: "CASE_NOTE_ADDED", Valid: false})
+			valid = false
+		}
 	}
 	writeJSON(w, 200, map[string]any{
 		"events": events,
@@ -424,11 +447,30 @@ func (s *Service) storage(w http.ResponseWriter, r *http.Request, role string) {
 	if ref, err := s.st.GetReferral(); err == nil {
 		refView = map[string]any{"case_id": ref.CaseID, "envelope": json.RawMessage(ref.EnvelopeJSON)}
 	}
+	noteViews := []any{}
+	if c, err := s.st.GetCase(); err == nil {
+		for _, n := range s.st.NotesByCase(c.CaseID) {
+			noteViews = append(noteViews, map[string]any{"case_id": n.CaseID, "note_id": n.NoteID, "envelope": json.RawMessage(n.EnvelopeJSON)})
+		}
+	}
 	writeJSON(w, 200, map[string]any{
 		"case":     caseView,
 		"referral": refView,
-		"notice":   "ciphertext only: no raw keys, real user IDs, notes or identity stored",
+		"notes":    noteViews,
+		"notice":   "ciphertext only: no raw keys, real user IDs, note dates or text, or identity stored",
 	})
+}
+
+// notesHandler dispatches /api/notes by method (contract v0.1.2).
+func (s *Service) notesHandler(w http.ResponseWriter, r *http.Request, role string) {
+	switch r.Method {
+	case http.MethodPost:
+		s.addNote(w, r, role)
+	case http.MethodGet:
+		s.listNotes(w, r, role)
+	default:
+		writeErr(w, 405, "GET or POST")
+	}
 }
 
 // static serves the peer-built UI from the web directory (contract v0.1).
