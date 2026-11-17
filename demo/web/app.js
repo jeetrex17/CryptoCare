@@ -31,7 +31,7 @@ async function loadAccountKeys(password) {
 }
 
 const referralRequest='A currently enrolled student needs short-term academic support. Please provide the process for requesting a flexible coursework plan. Reply through the counsellor using the random case ID.';
-let role='', token='', state={}, keys, currentCase;
+let role='', token='', state={}, keys, currentCase,sessionTimer;
 const personas={counsellor:['✧','Counsellor','Assigned care provider','Assigned case'],student:['◉','Student','Case participant','Your case'],authority:['▣','Authority','Academic support office','Support referrals'],oversight:['⌘','Oversight','Audit reviewer','Local audit'],'case-admin':['▤','Case admin','Ciphertext storage operator','Encrypted storage']};
 const $=id=>document.getElementById(id);
 const escape=text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -50,6 +50,7 @@ async function start(){
   showLogin();
 }
 function showLogin(){
+  clearTimeout(sessionTimer);
   token='';role='';keys=undefined;currentCase=undefined;state={};
   $('page-title').textContent='Sign in to your workspace';$('identity-name').textContent='Signed out';$('identity-description').textContent='';$('avatar').textContent='C';
   $('roles').innerHTML='<a class="role-button" href="/verify.html">Verify local chain</a>';
@@ -59,7 +60,7 @@ function showLogin(){
     let password=$('password').value;
     try{
       const session=await api('login',{username:$('username').value.trim(),password});token=session.token;role=session.role;
-      keys=await loadAccountKeys(password);$('password').value='';setTimeout(()=>{if(token){api('logout',{}).catch(()=>{});showLogin();tell('Presentation session ended. Sign in again.');}},60*60*1000);
+      keys=await loadAccountKeys(password);$('password').value='';sessionTimer=setTimeout(()=>{if(token){api('logout',{}).catch(()=>{});showLogin();tell('Presentation session ended. Sign in again.');}},60*60*1000);
       const p=personas[role];$('identity-name').textContent=p[1];$('identity-description').textContent=p[2];$('avatar').textContent=p[1][0];$('page-title').textContent=p[3];
       $('roles').innerHTML=`<div class="role-button active">${escape(p[1])} workspace</div><button class="role-button" id="refresh-btn">Refresh workspace</button><button class="role-button" id="logout-btn">Log out</button><button class="role-button" id="limits-btn">Demo boundaries</button><a class="role-button" href="/verify.html">Verify local chain</a>`;
       $('logout-btn').onclick=async()=>{try{await api('logout',{});location.replace('/');}catch(err){showError(new Error('Logout could not be confirmed. Retry before leaving this shared device.'));}};
