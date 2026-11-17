@@ -21,7 +21,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("open store: %v", err)
 	}
-	svc := httpsvc.New(st, webDir)
+	svc := httpsvc.New(st, webDir, addr)
 	log.Printf("CryptoCare demo policy service on http://%s (db %s)", addr, dbPath)
 	log.Printf("DEMO HARNESS: role-picker sessions, simulated local-hash-chain audit, ciphertext-only storage")
 	log.Fatal(http.ListenAndServe(addr, svc.Handler()))
