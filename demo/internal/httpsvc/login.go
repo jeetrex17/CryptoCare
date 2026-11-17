@@ -25,7 +25,7 @@ var demoCredential = []struct {
 }
 
 // loginNotice is returned with every persona login token.
-const loginNotice = "demo harness: synthetic persona login, not college authentication; synthetic data only"
+const loginNotice = "separate synthetic account login, not college authentication; synthetic data only"
 
 // loginTable tracks login failures per client for a simple rate limit:
 // 5 failures per minute per IP -> 429.
@@ -74,10 +74,6 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		ip = r.RemoteAddr
 	}
-	if s.logins.limited(ip) {
-		writeErr(w, 429, "too many failed logins; wait a minute")
-		return
-	}
 	b, ok := readBody(w, r)
 	if !ok {
 		return
@@ -90,6 +86,11 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "username and password required")
 		return
 	}
+	bucket := ip + "\x00" + req.Username
+	if s.logins.limited(bucket) {
+		writeErr(w, 429, "too many failed logins; wait a minute")
+		return
+	}
 	role := ""
 	for _, cred := range demoCredential {
 		userMatch := subtle.ConstantTimeCompare([]byte(req.Username), []byte(cred.username)) == 1
@@ -99,11 +100,11 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if role == "" {
-		s.logins.failed(ip)
+		s.logins.failed(bucket)
 		writeErr(w, 401, "invalid demo credentials")
 		return
 	}
-	s.logins.reset(ip)
+	s.logins.reset(bucket)
 	tok, err := s.sessions.Issue(role)
 	if err != nil {
 		writeErr(w, 500, err.Error())
