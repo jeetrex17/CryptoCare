@@ -1,7 +1,4 @@
-// Package session is the demo-session harness of contract v0.1: POST
-// /api/demo-session issues a bearer token for a role. There is no
-// password; the role picker intentionally switches demo personas, not
-// college authentication. Tokens are in-memory, random 128-bit, no expiry.
+// Package session provides expiring, revocable synthetic-account sessions.
 package session
 
 import (
@@ -9,12 +6,11 @@ import (
 	"encoding/base64"
 	"fmt"
 	"sync"
+	"time"
 )
 
-// Notice is returned with every issued token.
-const Notice = "demo harness: role picker session, not college authentication; synthetic data only"
+const Notice = "synthetic demo accounts, not college authentication; synthetic data only"
 
-// ValidRoles are the contract v0.1 roles.
 var ValidRoles = []string{"student", "counsellor", "authority", "oversight", "case-admin"}
 
 func ValidRole(role string) bool {
@@ -26,34 +22,49 @@ func ValidRole(role string) bool {
 	return false
 }
 
-// Manager issues and verifies bearer tokens.
+type entry struct {
+	role     string
+	expires  time.Time
+	lastUsed time.Time
+}
 type Manager struct {
 	mu      sync.Mutex
-	byToken map[string]string // token -> role
+	byToken map[string]entry
 }
 
-func NewManager() *Manager { return &Manager{byToken: map[string]string{}} }
-
-// Issue creates a token for a valid role.
+func NewManager() *Manager { return &Manager{byToken: map[string]entry{}} }
 func (m *Manager) Issue(role string) (string, error) {
 	if !ValidRole(role) {
 		return "", fmt.Errorf("unknown role %q", role)
 	}
-	b := make([]byte, 16)
+	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
 	tok := base64.RawURLEncoding.EncodeToString(b)
 	m.mu.Lock()
-	m.byToken[tok] = role
-	m.mu.Unlock()
+	defer m.mu.Unlock()
+	for token, e := range m.byToken {
+		if time.Now().After(e.expires) {
+			delete(m.byToken, token)
+		}
+	}
+	m.byToken[tok] = entry{role, time.Now().Add(8 * time.Hour), time.Now()}
 	return tok, nil
 }
-
-// Role resolves a bearer token.
 func (m *Manager) Role(token string) (string, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	r, ok := m.byToken[token]
-	return r, ok
+	e, ok := m.byToken[token]
+	if !ok {
+		return "", false
+	}
+	if time.Now().After(e.expires) || time.Since(e.lastUsed) > 60*time.Minute {
+		delete(m.byToken, token)
+		return "", false
+	}
+	e.lastUsed = time.Now()
+	m.byToken[token] = e
+	return e.role, true
 }
+func (m *Manager) Revoke(token string) { m.mu.Lock(); defer m.mu.Unlock(); delete(m.byToken, token) }
