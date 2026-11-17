@@ -23,7 +23,7 @@ func setup(t *testing.T) (*httptest.Server, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return httptest.NewServer(New(st, "").Handler()), dbPath
+	return httptest.NewServer(New(st, "", "127.0.0.1:0").Handler()), dbPath
 }
 
 // reopen simulates a service restart over the same journal: a fresh store
@@ -34,7 +34,7 @@ func reopen(t *testing.T, dbPath string) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return httptest.NewServer(New(st, "").Handler())
+	return httptest.NewServer(New(st, "", "127.0.0.1:0").Handler())
 }
 
 func token(t *testing.T, base, role string) string {
