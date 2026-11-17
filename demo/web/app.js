@@ -45,6 +45,7 @@ function tell(text){$('notice').hidden=false;$('notice').className='';$('notice'
 async function busy(button, fn){button.disabled=true;const original=button.textContent;button.textContent='Working securely…';try{await fn();}catch(e){showError(e);}finally{button.disabled=false;button.textContent=original;}}
 async function start(){
   document.querySelector('.close').onclick=()=>$('limits').close();
+  $('limits-btn').onclick=()=>$('limits').showModal();
   // Retire the previous all-persona browser vault. It is never read or imported.
   indexedDB.deleteDatabase('cryptocare-synthetic-demo-v1');
   showLogin();
@@ -55,16 +56,17 @@ function showLogin(){
   $('page-title').textContent='Sign in to your workspace';$('identity-name').textContent='Signed out';$('identity-description').textContent='';$('avatar').textContent='C';
   $('roles').innerHTML='<a class="role-button" href="/verify.html">Verify local chain</a>';
   document.querySelector('.progress').hidden=true;
-  $('workspace').innerHTML=card('Account sign in','',`<form id="login-form"><div class="field"><label for="username">USERNAME</label><input id="username" autocomplete="username" required placeholder="Username"></div><div class="field"><label for="password">PASSWORD</label><input id="password" type="password" autocomplete="current-password" required placeholder="Password"></div><button class="button" type="submit">Sign in</button></form>`);
+  $('workspace').innerHTML=card('Account sign in','',`<form id="login-form"><div class="field"><label for="username">Username</label><input id="username" autocomplete="username" required placeholder="Username"></div><div class="field"><label for="password">Password</label><div class="password-field"><input id="password" type="password" autocomplete="current-password" required placeholder="Password"><button class="button secondary password-toggle" type="button" id="password-toggle" aria-controls="password" aria-pressed="false" aria-label="Show password">Show</button></div></div><button class="button" type="submit">Sign in</button></form>`);
+  $('password-toggle').onclick=()=>{const shown=$('password').type==='password';$('password').type=shown?'text':'password';$('password-toggle').textContent=shown?'Hide':'Show';$('password-toggle').setAttribute('aria-label',shown?'Hide password':'Show password');$('password-toggle').setAttribute('aria-pressed',String(shown));};
   $('login-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{
     let password=$('password').value;
     try{
       const session=await api('login',{username:$('username').value.trim(),password});token=session.token;role=session.role;
       keys=await loadAccountKeys(password);$('password').value='';sessionTimer=setTimeout(()=>{if(token){api('logout',{}).catch(()=>{});showLogin();tell('Presentation session ended. Sign in again.');}},60*60*1000);
       const p=personas[role];$('identity-name').textContent=p[1];$('identity-description').textContent=p[2];$('avatar').textContent=p[1][0];$('page-title').textContent=p[3];
-      $('roles').innerHTML=`<div class="role-button active">${escape(p[1])} workspace</div><button class="role-button" id="refresh-btn">Refresh workspace</button><button class="role-button" id="logout-btn">Log out</button><button class="role-button" id="limits-btn">Demo boundaries</button><a class="role-button" href="/verify.html">Verify local chain</a>`;
+      $('roles').innerHTML=`<div class="role-button active">${escape(p[1])} workspace</div><div class="account-actions" role="group" aria-label="Workspace actions"><button class="role-button" id="refresh-btn">Refresh</button><a class="role-button" href="/verify.html">Verify</a><button class="role-button" id="logout-btn">Log out</button></div>`;
       $('logout-btn').onclick=async()=>{try{await api('logout',{});location.replace('/');}catch(err){showError(new Error('Logout could not be confirmed. Retry before leaving this shared device.'));}};
-      $('refresh-btn').onclick=()=>render().catch(showError);$('limits-btn').onclick=()=>$('limits').showModal();
+      $('refresh-btn').onclick=()=>render().catch(showError);
       document.querySelector('.progress').hidden=false;$('notice').hidden=true;await render();
     }catch(err){if(token)try{await api('logout',{});}catch{}showLogin();throw err;}finally{password='';}
   });};
@@ -124,7 +126,7 @@ async function notesView(caseID,canWrite){
 async function authority(){
   let content;
   if(!state.has_referral)content='<div class="locked"><div class="lock-icon">▣</div><h2>No referral, no access.</h2><p>No approved referral has been shared with this office.</p><button class="button secondary" id="probe">Try to open the full case</button><div id="probe-result"></div></div>';
-  else {const record=await api('referral');const plain=await open(record.envelope,role,keys);content=`<div class="case-id">${escape(record.case_id)}</div><div class="alert">Referral only. No case or identity key.</div><div class="record-label">Academic support request</div><p class="record-value">${escape(plain.request)}</p><details class="technical"><summary>Technical access check</summary><button class="button secondary" id="probe">Try to open the full case</button><div id="probe-result"></div></details><p class="mini-note">Respond through the counsellor using the case ID.</p>`;}
+  else {const record=await api('referral');const plain=await open(record.envelope,role,keys);content=`<div class="case-id">${escape(record.case_id)}</div><div class="record-label">Academic support request</div><p class="record-value">${escape(plain.request)}</p><details class="technical"><summary>Technical access check</summary><button class="button secondary" id="probe">Try to open the full case</button><div id="probe-result"></div></details><p class="mini-note">Respond through the counsellor using the case ID.</p>`;}
   $('workspace').innerHTML=`<div class="columns">${card('Support office inbox','REFERRAL ONLY',content)}${aside('Enough to help. Less to expose.','Authority access is deliberately narrow. The case remains in the care relationship.',[[true,'Anonymous referral, only after release.'],[false,'No student identity or counselling notes.'],[false,'No case key or identity lookup endpoint.']])}</div>`;
   $('probe').onclick=e=>busy(e.currentTarget,async()=>{try{await api('case');throw new Error('Unexpected full-case access. Stop the demo and report this failure.');}catch(error){if(error.status!==403)throw error;$('probe-result').innerHTML='<div class="alert" style="margin-top:18px">✓ Server returned HTTP 403. Authority cannot retrieve the full case envelope. Independent key-recipient tests also check this boundary.</div>';}});
 }
