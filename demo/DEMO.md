@@ -1,68 +1,51 @@
-# CryptoCare runnable prototype
-
-Synthetic data only. Local prototype, not a college service. Browser encryption is real; authentication is a sample role selector and the audit is a local hash chain, not Hyperledger Fabric.
+# CryptoCare local presentation
 
 ## Run
 
-Requires Python 3 and Go 1.26.6 or newer. No paid services or secrets.
+Install Python 3 and Go 1.26.6+, then from the repository:
 
-```sh
+```
 cd demo
 python3 run.py --fresh
 ```
 
-Open http://localhost:8080. Keep that hostname and browser profile: keys are stored in that browser's IndexedDB and ciphertext in the local server database. A new profile cannot decrypt a previous profile's records. `--fresh` creates a new database without deleting existing files. Without `--fresh`, the database is `data/synthetic-demo.json`. Ctrl+C stops the server. No network connection is needed after the Go toolchain is installed; browser assets use no CDN.
+Open http://localhost:8080 in the laptop browser. No npm, CDN, secrets or external service is needed to present after Go is installed. Leave the terminal running. Use `--port 8081` if port 8080 is occupied. The launcher prints a local address; paste it in the browser if the terminal does not make it clickable.
 
-## Two-minute walkthrough
+This v0.2 update replaces role cards with separate account sign-in. Start with `--fresh` once after updating from the older role-picker demo. Old all-persona browser keys cannot decrypt new records or be migrated silently. `--fresh` creates a new temporary DB and matching key vault, leaving old files alone. Without `--fresh`, the runner uses demo/data/synthetic-demo.json and its adjacent .keys.json vault. Keep those files together. A normal restart of a v0.2 pair retains records/keys and requires signing in again. A different browser can now decrypt for its own account after login. Missing/mismatched files fail startup rather than replace keys. Restore the matching pair or use `--fresh`.
 
-1. Choose Counsellor. Create the prefilled fictional case. Encryption happens before the request reaches the server.
-2. Choose Student. Read the same protected case, then approve anonymous academic-support sharing.
-3. Choose Counsellor. Review the minimum-information referral and publish it with a fresh encryption key. Identifying details must not be included.
-4. Choose Authority. Read the referral. Click "Try to open the full case" and show HTTP403. Authority received no wrapped case key.
-5. Choose Case admin. Show ciphertext storage, no readable student or note.
-6. Choose Oversight. Show local hash checks and event history. This is not a distributed ledger or independent endorsement network.
+## Presenter accounts
 
-No referral before consent; consent may be revoked before release, but a delivered/decrypted referral cannot be recalled. No emergency identity-disclosure route exists.
+See DEMO-CREDENTIALS.md for all five published fixture usernames/passwords. These are not secrets or real user accounts. Use Counsellor first, then log out before signing in as another account, or use separate browser profiles for simultaneous role views. A role has only its own screen and server permissions. Refresh workspace fetches updates for the same account. Browser reload requires signing in again. Logout revokes the server token and clears the page. Server tokens expire after 60 minutes without API activity and 8 hours absolutely; the browser conservatively signs out after one hour total. Sign in again if a rehearsal runs longer. Five wrong password attempts temporarily block that username on this source IP; wait one minute before retrying, or demonstrate another account meanwhile. There is no heartbeat polling to extend the idle limit.
+
+## Rehearsal
+
+1. Counsellor: create the synthetic case and append dated session notes. Payloads and dates/text are browser-encrypted for Student and Counsellor.
+2. Log out; Student: read the case/notes. Review the exact anonymous request, recipient and excluded information. Approve or revoke before release.
+3. Log out; Counsellor: refresh if necessary, review the exact fixed request, confirm no identifying details and send it.
+4. Log out; Authority: only the anonymous support request is available. Expand the technical check and try full-case access: server returns 403. Notes are also denied.
+5. Case admin: inspect ciphertext, never readable student data or private key fixtures.
+6. Oversight: connected local audit and current ciphertext-hash checks.
+7. Verify local chain opens an unauthenticated redacted read-only view on loopback only. It has no case/note IDs, actors, ciphertext hashes, envelopes or tokens.
+
+A released referral cannot be recalled. Authority replies and emergency identity release are outside the demo. One synthetic case per fresh presentation.
+
+## What the demo does and does not prove
+
+Actual browser AES-256-GCM, fresh per-record keys and RSA-OAEP-SHA256 wrapping; account-derived backend roles; role-only private fixture delivery; encrypted persisted cases/notes/referrals; atomic journal/audit updates and a persisted local hash chain. Tests cover authorization, consent lifecycle, tampering, rollback/restart and current-store coverage checks.
+
+All credentials are published synthetic fixtures. The local server creates the fixture RSA keys and knows their passwords; it stores password-encrypted private fixtures separately from ciphertext records, mode 0600 outside the web folder. A browser unlocks only its signed-in fixture in memory and imports a nonextractable key. This is not zero knowledge or production key management. Anyone knowing another fixture credential can sign in as that account. Administrators can recover fixtures and rewrite both data and audit. There is no real college authentication, per-student enrollment/ownership model, TLS hosting, Fabric network, independent endorsement, zk-SNARK or external anchor. Avoid production/security claims. Use synthetic data only, never student/health information. Normal restart is tested; power-loss durability is not promised.
+
+The current HTTP contract is HTTP-CONTRACT-v0.2.md. Older contracts are retained as history and their role-picker clauses are superseded.
 
 ## Tests
 
-```sh
+```
 go test -race ./...
 go vet ./...
-mkdir -p bin
 go build -o bin/cryptocare-server ./cmd/cryptocare-server
 npm ci
 npx playwright install chromium
-npm test
+node tests/e2e.mjs
 ```
 
-The browser test starts its own isolated server/database. It checks encrypted payloads, student/counsellor decryption, consent/referral flow, Authority403, absent Authority case key, distinct referral key, AES-GCM tamper rejection, keyring persistence and mobile overflow. Go tests cover endpoint policy, malformed/duplicate failures, persistence, audit tamper/deletion/truncation coverage, atomic consent/referral and failed-write rollback. Browser tests need Node.js and Playwright installation; normal presentation does not.
-
-## Honest boundaries
-
-- One synthetic case and one assigned student/counsellor pair, not multi-user production authorization.
-- All sample persona keys reside in one browser keyring so the presenter can switch roles. This is not isolated user devices, real college login, production session expiry or secure account recovery.
-- RSA-2048 OAEP SHA256 wraps fresh AES-256-GCM keys. Private CryptoKeys are nonextractable. A compromised browser or authorized reader can still copy plaintext.
-- The minimal case envelope combines fictional identity and note. Separate identity-mapping encryption/key rotation is not implemented.
-- The local audit persists with records and compares stored-envelope hashes. An operator who rewrites both history and store can defeat it. No real Fabric network, endorsements, zero-knowledge proofs or external anchor is running.
-- Human review is required for indirect identifiers in referrals. The direct-identifier check is deliberately limited.
-- Do not expose the server or enter real student/health data. No production readiness claim.
-
-## Append-only session notes and local Verify
-
-After creating a case, the counsellor can append session notes with a date. The browser encrypts both date and text with a fresh AES key and IV and wraps that key only for student and counsellor. Both can read notes; only the counsellor can append. The initial case note stays unchanged. Notes display latest session date first and retain insertion order for a shared date. No edit, delete or server-side date filtering exists.
-
-The role-entry page links to `/verify.html`. It requires no bearer token and shows a redacted local audit response. The backend enables `/api/public/chain` only for a loopback bind. It exposes event types and append times, chain hashes and check status, but no case/note IDs, actor roles, ciphertext hashes, keys or envelopes. It is a server-reported current-store check, not independent proof or an external anchor. The exact warning is shown on the Verify page.
-
-Additional browser checks cover three encrypted session notes, stable date grouping, student read-only UI, Authority read/write403, distinct note IVs and wrapped keys, absent date/text in the persisted journal, and redacted unauthenticated Verify on desktop/mobile. Go tests cover notes restart, duplicate validation, recipient sets, tamper/deletion/missing-event coverage and nonloopback refusal.
-
-
-## Referral consent preview
-
-Before approval, Student sees the exact fixed request and its destination, Authority / academic support office. Name, student ID, full case and session notes are excluded. Counsellor reviews the same read-only text and the browser sends that shared request, not an editable field. Changing the request requires a future proposal/reapproval workflow. This small demonstration does not claim production content-bound authorization: the backend's policy gate is a case-level boolean under sample role sessions.
-
-## Optional fixture login route
-
-The UI uses `/api/demo-session` for role entry. An optional `/api/login` route also accepts the published synthetic fixture personas in [DEMO-CREDENTIALS.md](DEMO-CREDENTIALS.md). These are not secrets or college authentication. Login failures are limited to five per minute per client. Neither route is production identity management.
-
-JSON snapshots use a temporary-file rename and survive tested normal restarts. No fsync is performed; power-loss/crash durability is not guaranteed. No zk-SNARKs are needed or implemented.
+Browser tests create a temporary loopback server and remove its synthetic data. Screenshots go under evidence/. Backend tests cover the prior policy/storage/audit suite plus account login, throttling, expiry/logout replay, wrong-account key denial, fixture encryption, paired generation binding and no-overwrite restarts. Browser E2E covers the full case/notes/consent/referral/audit/Verify flow with real crypto, separate-browser Student access, no role switching, mobile layout, nonextractable private keys and tamper rejection.
