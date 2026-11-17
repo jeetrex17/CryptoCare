@@ -11,7 +11,9 @@ cd demo
 python3 run.py --fresh
 ```
 
-Open http://localhost:8080 in the same browser profile. Requires Python 3 and Go 1.26.6+. [Demo guide](demo/DEMO.md) includes the walkthrough, tests and limitations.
+Open http://localhost:8080 and sign in with a synthetic account. Requires Python 3 and Go 1.26.6+. [Demo guide](demo/DEMO.md) includes the walkthrough, tests and limitations.
+
+The v0.2 demo uses separate synthetic-account logins, role-only screens and logout. Start fresh once after updating from the older role-picker release. Published fixture credentials and server-provisioned password-encrypted keys are local-demo limits, not college authentication or zero knowledge. See [current contract](demo/HTTP-CONTRACT-v0.2.md).
 
 The runnable demo uses browser AES-GCM/RSA-OAEP encryption, ciphertext-only local storage and a persisted local hash-chain audit. It does not run Hyperledger Fabric, independent endorsements or an external anchor. The Fabric sections below describe the target design, not the current executable. No zk-SNARKs are required or implemented. Use fictional data only.
 

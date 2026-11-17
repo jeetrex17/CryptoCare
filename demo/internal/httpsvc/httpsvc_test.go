@@ -39,8 +39,8 @@ func reopen(t *testing.T, dbPath string) *httptest.Server {
 
 func token(t *testing.T, base, role string) string {
 	t.Helper()
-	resp, err := http.Post(base+"/api/demo-session", "application/json",
-		bytes.NewReader([]byte(fmt.Sprintf(`{"role":%q}`, role))))
+	resp, err := http.Post(base+"/api/login", "application/json",
+		bytes.NewReader([]byte(fmt.Sprintf(`{"username":%q,"password":%q}`, role, demoPassword(role)))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,12 +133,12 @@ func TestFreshStartAuthorityCannotRead(t *testing.T) {
 	}
 }
 
-func TestSessionHarness(t *testing.T) {
+func TestRoleMintingDisabled(t *testing.T) {
 	srv, _ := setup(t)
 	defer srv.Close()
 	resp, _ := http.Post(srv.URL+"/api/demo-session", "application/json", bytes.NewReader([]byte(`{"role":"dean"}`)))
-	if resp.StatusCode != 400 {
-		t.Fatalf("unknown role: %d", resp.StatusCode)
+	if resp.StatusCode != 404 {
+		t.Fatalf("role minting route: %d", resp.StatusCode)
 	}
 	code, _ := call(t, "GET", srv.URL+"/api/state", "", nil)
 	if code != 401 {
@@ -582,4 +582,13 @@ func TestLoginRateLimit(t *testing.T) {
 	if last != 429 {
 		t.Fatalf("6th failure: %d, want 429", last)
 	}
+}
+
+func demoPassword(role string) string {
+	for _, c := range demoCredential {
+		if c.role == role {
+			return c.password
+		}
+	}
+	return "invalid"
 }

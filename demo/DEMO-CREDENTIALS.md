@@ -12,5 +12,4 @@ secrets, and not college authentication.
 | oversight   | oversight   | demo-oversight-01 |
 | case-admin  | case-admin  | demo-admin-01     |
 
-POST /api/demo-session remains available unchanged. Login failures are
-limited to 5 per minute per client (429).
+POST /api/demo-session is disabled (404). Login failures are limited to five per minute per account and source IP, then 429. Log out before changing accounts. Different browser profiles can each use their own account. See HTTP-CONTRACT-v0.2.md for session/key boundaries.

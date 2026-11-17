@@ -31,6 +31,7 @@ type Service struct {
 	webDir       string
 	logins       *loginTable
 	publicEnable bool
+	keys         map[string]keyFixture
 }
 
 // New builds the service. The public chain view (contract v0.1.2) is
@@ -42,7 +43,11 @@ func New(st *store.Store, webDir, bindAddr string) *Service {
 
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/demo-session", s.demoSession)
+	mux.HandleFunc("/api/demo-session", func(w http.ResponseWriter, r *http.Request) { writeErr(w, 404, "role switching is disabled; sign in") })
+	mux.HandleFunc("/api/session", s.auth(s.sessionInfo))
+	mux.HandleFunc("/api/logout", s.auth(s.logout))
+	mux.HandleFunc("/api/keys/public", s.auth(s.publicKeys))
+	mux.HandleFunc("/api/keys/me", s.auth(s.ownKey))
 	mux.HandleFunc("/api/login", s.login)
 	mux.HandleFunc("/api/state", s.auth(s.state))
 	mux.HandleFunc("/api/case", s.auth(s.caseHandler))
@@ -125,29 +130,6 @@ func hashEnvelope(rawJSON string) string {
 }
 
 // --- routes ---
-
-func (s *Service) demoSession(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeErr(w, 405, "POST only")
-		return
-	}
-	b, ok := readBody(w, r)
-	if !ok {
-		return
-	}
-	var req struct {
-		Role string `json:"role"`
-	}
-	if !decode(w, b, &req) {
-		return
-	}
-	tok, err := s.sessions.Issue(req.Role)
-	if err != nil {
-		writeErr(w, 400, err.Error())
-		return
-	}
-	writeJSON(w, 200, map[string]string{"token": tok, "role": req.Role, "notice": session.Notice})
-}
 
 func (s *Service) state(w http.ResponseWriter, r *http.Request, role string) {
 	if r.Method != http.MethodGet {
@@ -479,15 +461,19 @@ func (s *Service) static(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	path := r.URL.Path
 	if path == "/" {
 		path = "/index.html"
 	}
-	clean := filepath.Clean(strings.TrimPrefix(path, "/"))
-	if strings.Contains(clean, "..") {
+	// Serve only known presentation assets, never arbitrary adjacent files.
+	switch path {
+	case "/index.html", "/app.js", "/style.css", "/verify.html", "/verify.js":
+	default:
 		http.NotFound(w, r)
 		return
 	}
+	clean := strings.TrimPrefix(path, "/")
 	full := filepath.Join(s.webDir, clean)
 	if _, err := os.Stat(full); err != nil {
 		http.NotFound(w, r)

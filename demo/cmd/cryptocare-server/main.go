@@ -1,6 +1,6 @@
 // CryptoCare demo policy service (HTTP contract v0.1). Ciphertext-only
 // storage; browser WebCrypto owns encryption; simulated local hash-chain
-// audit; demo role-picker sessions. Local only: binds 127.0.0.1.
+// audit; demo separate synthetic-account sessions. Local only: binds 127.0.0.1.
 package main
 
 import (
@@ -22,8 +22,11 @@ func main() {
 		log.Fatalf("open store: %v", err)
 	}
 	svc := httpsvc.New(st, webDir, addr)
+	if err := svc.ConfigureKeys(dbPath + ".keys.json"); err != nil {
+		log.Fatalf("open synthetic key vault: %v", err)
+	}
 	log.Printf("CryptoCare demo policy service on http://%s (db %s)", addr, dbPath)
-	log.Printf("DEMO HARNESS: role-picker sessions, simulated local-hash-chain audit, ciphertext-only storage")
+	log.Printf("DEMO HARNESS: separate synthetic-account sessions, simulated local-hash-chain audit, ciphertext-only storage")
 	log.Fatal(http.ListenAndServe(addr, svc.Handler()))
 }
 
