@@ -56,8 +56,12 @@ func TestReferralRequiresConsentAtomically(t *testing.T) {
 func TestConcurrentConsentReferralRace(t *testing.T) {
 	for trial := 0; trial < 50; trial++ {
 		s, _ := open(t)
-		s.CreateCase("case_a", "env1", "counsellor", "h1", "student", "counsellor")
-		s.SetConsent("case_a", true, "student", "renv")
+		if _, err := s.CreateCase("case_a", "env1", "counsellor", "h1", "student", "counsellor"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.SetConsent("case_a", true, "student", "renv"); err != nil {
+			t.Fatal(err)
+		}
 		var wg sync.WaitGroup
 		var refErr, revErr error
 		wg.Add(2)
@@ -66,6 +70,12 @@ func TestConcurrentConsentReferralRace(t *testing.T) {
 		wg.Wait()
 		hasRef := s.HasReferralFor("case_a")
 		granted := s.Consent("case_a")
+		if hasRef && (refErr != nil || !errors.Is(revErr, ErrReleased)) {
+			t.Fatalf("illegal released outcome: ref=%v revoke=%v", refErr, revErr)
+		}
+		if !hasRef && (revErr != nil || !errors.Is(refErr, ErrNoConsent)) {
+			t.Fatalf("illegal revoked outcome: ref=%v revoke=%v", refErr, revErr)
+		}
 		if hasRef && !granted {
 			t.Fatalf("trial %d: referral exists with revoked consent (refErr=%v revErr=%v)", trial, refErr, revErr)
 		}
