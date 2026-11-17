@@ -47,6 +47,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/api/keys/public", s.auth(s.publicKeys))
 	mux.HandleFunc("/api/keys/me", s.auth(s.ownKey))
 	mux.HandleFunc("/api/login", s.login)
+	mux.HandleFunc("/api/authority-requests", s.auth(s.authorityRequests))
+	mux.HandleFunc("/api/consent-request", s.auth(s.consentRequest))
 	mux.HandleFunc("/api/students", s.auth(s.studentDirectory))
 	mux.HandleFunc("/api/state", s.auth(s.state))
 	mux.HandleFunc("/api/case", s.auth(s.caseHandler))
@@ -169,10 +171,16 @@ func (s *Service) state(w http.ResponseWriter, r *http.Request, role string) {
 		if role != "authority" {
 			v["student_id"] = c.StudentID
 			v["counsellor_id"] = c.CounsellorID
+			for _, st := range students {
+				if st.ID == c.StudentID {
+					v["student_name"] = st.Name
+					v["student_number"] = st.StudentNumber
+				}
+			}
 		}
 		views = append(views, v)
 	}
-	writeJSON(w, 200, map[string]any{"role": role, "account_id": accountID(r), "cases": views, "has_case": selected, "has_referral": ref, "consent": map[string]any{"granted": granted, "case_id": id}})
+	writeJSON(w, 200, map[string]any{"role": role, "account_id": accountID(r), "assigned_counsellor": assignedCounsellor(accountID(r)), "cases": views, "has_case": selected, "has_referral": ref, "consent": map[string]any{"granted": granted, "case_id": id}})
 }
 
 func (s *Service) caseHandler(w http.ResponseWriter, r *http.Request, role string) {
@@ -254,9 +262,10 @@ func (s *Service) consent(w http.ResponseWriter, r *http.Request, role string) {
 		return
 	}
 	var req struct {
-		CaseID   string          `json:"case_id"`
-		Granted  *bool           `json:"granted"`
-		Envelope json.RawMessage `json:"envelope"`
+		CaseID     string          `json:"case_id"`
+		ProposalID string          `json:"proposal_id"`
+		Granted    *bool           `json:"granted"`
+		Envelope   json.RawMessage `json:"envelope"`
 	}
 	if !decode(w, b, &req) {
 		return
@@ -275,8 +284,11 @@ func (s *Service) consent(w http.ResponseWriter, r *http.Request, role string) {
 			return
 		}
 	}
-	ev, err := s.st.SetConsent(req.CaseID, *req.Granted, role, string(req.Envelope))
+	ev, err := s.st.SetConsent(req.CaseID, *req.Granted, role, string(req.Envelope), req.ProposalID)
 	switch {
+	case errors.Is(err, store.ErrNoRequest):
+		writeErr(w, 409, "the counsellor must first request consent for this proposal")
+		return
 	case errors.Is(err, store.ErrNotFound):
 		writeErr(w, 404, "no matching case")
 		return
@@ -331,6 +343,9 @@ func (s *Service) referral(w http.ResponseWriter, r *http.Request, role string) 
 		switch {
 		case errors.Is(err, store.ErrNotFound):
 			writeErr(w, 404, "no matching case")
+			return
+		case errors.Is(err, store.ErrNoRequest):
+			writeErr(w, 409, "no counsellor consent request")
 			return
 		case errors.Is(err, store.ErrNoConsent):
 			writeErr(w, 403, "student consent not granted")

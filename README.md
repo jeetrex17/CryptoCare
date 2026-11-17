@@ -13,7 +13,7 @@ python3 run.py --fresh
 
 Open http://localhost:8080 and sign in with a synthetic account. Requires Python 3 and Go 1.26.6+. [Demo guide](demo/DEMO.md) includes the walkthrough, tests and limitations.
 
-The v0.3 demo has three synthetic students, two counsellors, account-scoped case access, an assigned-student selector, and logout. One case per student; a counsellor can manage several assigned students. Start fresh once after updating from a v0.2 or older release. Published fixture credentials and server-provisioned password-encrypted keys are local-demo limits, not college authentication or zero knowledge. See [current contract](demo/HTTP-CONTRACT-v0.3.md).
+The v0.4 demo has three synthetic students, two counsellors, account-scoped case access, an assigned-student selector, and logout. One case per student; a counsellor can manage several assigned students. Start fresh once after updating from a v0.2 or older release. Published fixture credentials and server-provisioned password-encrypted keys are local-demo limits, not college authentication or zero knowledge. See [current contract](demo/HTTP-CONTRACT-v0.4.md).
 
 The runnable demo uses browser AES-GCM/RSA-OAEP encryption, encrypted case content with server-side ownership metadata and a persisted local hash-chain audit. On the default loopback server, `/verify.html` shows the redacted audit chain as linked blocks with per-block server-reported local check status and a static summary of which roles can decrypt which records; these are local consistency checks, not independent verification. It does not run Hyperledger Fabric, independent endorsements or an external anchor. The Fabric sections below describe the target design, not the current executable. No zk-SNARKs are required or implemented. Use fictional data only.
 
@@ -89,7 +89,7 @@ flowchart LR
 ## Example: referral flow
 
 1. A student discusses a support need with their counsellor.
-2. The student reviews the fixed anonymous request and approves its exact encrypted envelope.
+2. Authority sends a request to a counsellor. The counsellor selects an assigned case, drafts a specific anonymous response, and explicitly asks the student for consent. The student reviews that draft and approves its exact encrypted release envelope.
 3. The assigned counsellor decrypts and reviews that approved envelope, then releases it unchanged. The encrypted referral is stored outside the blockchain.
 4. In the target architecture, Fabric records the referral event and a hash of the encrypted referral.
 5. The Authority reads the anonymous referral. In the target workflow it returns a support process or decision using the random case ID; the current demo inbox is read-only.

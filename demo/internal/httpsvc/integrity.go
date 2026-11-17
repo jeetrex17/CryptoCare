@@ -1,10 +1,13 @@
 package httpsvc
 
-import "cryptocare-demo/internal/audit"
+import (
+	"cryptocare-demo/internal/audit"
+	"cryptocare-demo/internal/store"
+)
 
 // integrity verifies both chain links and coverage, binding records by type AND identifier.
 func (s *Service) integrity() ([]audit.Event, []audit.CheckResult, bool) {
-	cs, rs, ns, events, approved, consent := s.st.VerificationSnapshot()
+	cs, rs, ns, events, approved, consent, authorityRequests, consentRequests := s.st.VerificationSnapshot()
 	checks := audit.CheckChain(events)
 	valid := true
 	records := map[string]string{}
@@ -24,10 +27,24 @@ func (s *Service) integrity() ([]audit.Event, []audit.CheckResult, bool) {
 		records[k] = hashEnvelope(c.EnvelopeJSON)
 		types[k] = "CASE_NOTE_ADDED"
 	}
+	for _, r := range authorityRequests {
+		k := "authority:" + r.RequestID
+		records[k] = store.AuthorityRequestHash(r)
+		types[k] = "AUTHORITY_REQUEST_CREATED"
+	}
+	for _, p := range consentRequests {
+		k := "proposal:" + p.CaseID + ":" + p.ProposalID
+		records[k] = store.ConsentRequestHash(p, authorityRequests[p.AuthorityRequestID])
+		types[k] = "REFERRAL_CONSENT_REQUESTED"
+	}
 	covered := map[string]bool{}
 	for i, e := range events {
 		k := ""
 		switch e.EventType {
+		case "AUTHORITY_REQUEST_CREATED":
+			k = "authority:" + e.NoteID
+		case "REFERRAL_CONSENT_REQUESTED":
+			k = "proposal:" + e.CaseID + ":" + e.NoteID
 		case "CASE_CREATED", "CASE_UPDATED":
 			k = "case:" + e.CaseID
 		case "CASE_REFERRED":

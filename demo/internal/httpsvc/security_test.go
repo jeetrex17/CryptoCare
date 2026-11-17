@@ -120,7 +120,7 @@ func TestConsentFlagMustMatchLatestEvent(t *testing.T) {
 			raw, _ := os.ReadFile(db)
 			json.Unmarshal(raw, &old)
 			if scenario == "revocation-restored" {
-				code, _ := call(t, "POST", srv.URL+"/api/consent", token(t, srv.URL, "student"), map[string]any{"case_id": testCaseID, "granted": false})
+				code, _ := call(t, "POST", srv.URL+"/api/consent", token(t, srv.URL, "student"), map[string]any{"case_id": testCaseID, "proposal_id": "proposal_" + testCaseID[5:], "granted": false})
 				if code != 200 {
 					t.Fatal("revoke")
 				}

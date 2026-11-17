@@ -1,5 +1,7 @@
 # CryptoCare HTTP contract v0.3
 
+> Historical. [v0.4](HTTP-CONTRACT-v0.4.md) requires Authority initiation, counsellor drafts and explicit consent requests; v0.3’s automatic fixed-text prompt is superseded.
+
 This is the current local executable contract. v0.1–v0.2 documents are history. Published synthetic credentials, provisioning-server knowledge of keys, and a local hash chain remain demo limits. Bind only to loopback and use fictional data.
 
 ## Accounts and ownership

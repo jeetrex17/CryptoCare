@@ -101,10 +101,26 @@ func createCase(t *testing.T, base string) {
 	}
 }
 
+const testProposalID = "proposal_00000000000000000000000000000001"
+
+func requestConsent(t *testing.T, base, caseID, student, counsellor string) {
+	t.Helper()
+	rid := "request_" + caseID[5:]
+	pid := "proposal_" + caseID[5:]
+	code, b := call(t, "POST", base+"/api/authority-requests", token(t, base, "authority"), map[string]any{"request_id": rid, "counsellor_id": counsellor, "message": "Please request anonymous support needs with student consent."})
+	if code != 201 {
+		t.Fatalf("authority request: %d %v", code, b)
+	}
+	code, b = call(t, "POST", base+"/api/consent-request", tokenWithPassword(t, base, counsellor), map[string]any{"case_id": caseID, "proposal_id": pid, "authority_request_id": rid, "envelope": makeEnvelope(student, counsellor)})
+	if code != 201 {
+		t.Fatalf("consent request: %d %v", code, b)
+	}
+}
 func grantConsent(t *testing.T, base string) {
 	t.Helper()
+	requestConsent(t, base, testCaseID, "student", "counsellor")
 	code, body := call(t, "POST", base+"/api/consent", token(t, base, "student"),
-		map[string]any{"student_id": "student", "case_id": testCaseID, "granted": true, "envelope": makeEnvelope("authority", "counsellor")})
+		map[string]any{"student_id": "student", "case_id": testCaseID, "proposal_id": "proposal_" + testCaseID[5:], "granted": true, "envelope": makeEnvelope("authority", "counsellor")})
 	if code != 200 {
 		t.Fatalf("grant consent: %d %v", code, body)
 	}
@@ -212,9 +228,9 @@ func TestReferralGateAndRelease(t *testing.T) {
 	defer srv.Close()
 	createCase(t, srv.URL)
 	ctok := token(t, srv.URL, "counsellor")
-	// referral before consent -> 403
+	// referral before the explicit request -> 409
 	code, body := call(t, "POST", srv.URL+"/api/referral", ctok, map[string]any{"student_id": "student", "case_id": testCaseID, "envelope": makeEnvelope("authority", "counsellor")})
-	if code != 403 {
+	if code != 409 {
 		t.Fatalf("referral before consent: %d %v", code, body)
 	}
 	// authority still 404
@@ -249,7 +265,7 @@ func TestReferralGateAndRelease(t *testing.T) {
 		t.Fatalf("duplicate referral: %d", code)
 	}
 	// revocation after release -> 409
-	code, _ = call(t, "POST", srv.URL+"/api/consent", token(t, srv.URL, "student"), map[string]any{"student_id": "student", "case_id": testCaseID, "granted": false})
+	code, _ = call(t, "POST", srv.URL+"/api/consent", token(t, srv.URL, "student"), map[string]any{"student_id": "student", "case_id": testCaseID, "proposal_id": "proposal_" + testCaseID[5:], "granted": false})
 	if code != 409 {
 		t.Fatalf("revocation after release: %d", code)
 	}
@@ -260,7 +276,7 @@ func TestRevokeBeforeReleaseThenReferralBlocked(t *testing.T) {
 	defer srv.Close()
 	createCase(t, srv.URL)
 	grantConsent(t, srv.URL)
-	code, _ := call(t, "POST", srv.URL+"/api/consent", token(t, srv.URL, "student"), map[string]any{"student_id": "student", "case_id": testCaseID, "granted": false})
+	code, _ := call(t, "POST", srv.URL+"/api/consent", token(t, srv.URL, "student"), map[string]any{"student_id": "student", "case_id": testCaseID, "proposal_id": "proposal_" + testCaseID[5:], "granted": false})
 	if code != 200 {
 		t.Fatalf("revoke before release: %d", code)
 	}
@@ -270,8 +286,8 @@ func TestRevokeBeforeReleaseThenReferralBlocked(t *testing.T) {
 	}
 	// grant + revoke events both in chain
 	_, body := call(t, "GET", srv.URL+"/api/audit", token(t, srv.URL, "oversight"), nil)
-	if n := len(body["events"].([]any)); n != 3 {
-		t.Fatalf("want 3 events, got %d", n)
+	if n := len(body["events"].([]any)); n != 5 {
+		t.Fatalf("want 5 events, got %d", n)
 	}
 }
 
@@ -315,15 +331,15 @@ func TestAuditIntegrityAndContents(t *testing.T) {
 		t.Fatalf("missing simulated warning: %v", integ)
 	}
 	events := body["events"].([]any)
-	if len(events) != 3 {
-		t.Fatalf("want 3 events, got %d", len(events))
+	if len(events) != 5 {
+		t.Fatalf("want 5 events, got %d", len(events))
 	}
 	raw, _ := json.Marshal(events)
 	if strings.Contains(string(raw), "notes") || strings.Contains(string(raw), "202303017") {
 		t.Fatalf("audit contains identity or notes: %s", raw)
 	}
 	// Consent commits the exact student-approved encrypted referral.
-	consent := events[1].(map[string]any)
+	consent := events[3].(map[string]any)
 	if consent["ciphertext_hash"] == nil {
 		t.Fatal("consent is not bound to an encrypted referral")
 	}
@@ -385,7 +401,7 @@ func TestRestartPersistsAuditAndState(t *testing.T) {
 		raw, _ := json.Marshal(body)
 		t.Fatalf("audit invalid after restart: %s", raw)
 	}
-	if n := len(body["events"].([]any)); n != 3 {
+	if n := len(body["events"].([]any)); n != 5 {
 		t.Fatalf("audit reset after restart: %d events", n)
 	}
 	_, st := call(t, "GET", srv2.URL+"/api/state", token(t, srv2.URL, "student"), nil)
