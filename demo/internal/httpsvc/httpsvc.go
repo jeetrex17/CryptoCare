@@ -490,7 +490,7 @@ func (s *Service) static(w http.ResponseWriter, r *http.Request) {
 	}
 	// Serve only known presentation assets, never arbitrary adjacent files.
 	switch path {
-	case "/index.html", "/app.js", "/style.css", "/verify.html", "/verify.js", "/fonts/source-sans-3.woff2", "/fonts/source-code-pro.woff2":
+	case "/index.html", "/app.js", "/session.js", "/style.css", "/verify.html", "/verify.js", "/fonts/inter-variable.woff2", "/fonts/source-code-pro.woff2":
 	default:
 		http.NotFound(w, r)
 		return

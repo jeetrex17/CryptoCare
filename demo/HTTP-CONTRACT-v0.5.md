@@ -4,7 +4,7 @@ This is the current local executable contract. v0.1–v0.4 documents are history
 
 ## Accounts and ownership
 
-`POST /api/login {username,password}` returns `{token,role,account_id,notice}`. Roles and account IDs come from the server credential table; request role fields cannot change them. `GET /api/session` returns `{role,account_id}`. See [accounts and assignments](DEMO-CREDENTIALS.md). Sessions retain the v0.2 idle/absolute expiry and logout behavior.
+`POST /api/login {username,password}` returns `{token,role,account_id,notice}`. Roles and account IDs come from the server credential table; request role fields cannot change them. `GET /api/session` returns `{role,account_id,profile}` with the profile derived from the server registry. See [accounts and assignments](DEMO-CREDENTIALS.md). Sessions retain the v0.2 idle/absolute expiry and logout behavior.
 
 The server-controlled registry assigns student and student-2 to counsellor, and student-3 to counsellor-2. A case stores its student account and counsellor account. Student access requires the owner account, not merely the student role. Counsellor access requires both the recorded counsellor account and the current registry assignment. There is no client assignment override, reassignment or self-enrollment endpoint. One case per enrolled student; multiple cases per counsellor.
 
@@ -35,7 +35,7 @@ The server validates envelope structure, request ownership, proposal identity an
 
 ## Account identity and navigation
 
-Login additionally returns `profile:{account_id,name,role,student_number?}` from server fixtures. The header shows the signed-in name/ID with the role beneath, never a shared role label as the identity. The counsellor inbox names the requested student and purpose and opens their case or preselects that student for case creation. Student/counsellor case lists include authorized `student_name` and `student_number` for readable case-picker labels. Authority’s released-response selector identifies the already-known requested student; historical general-request releases retain random case IDs only. `state.assigned_counsellor` gives the owning student `{id,name,role}` even before a case exists; unrelated roles get null. Names are synthetic fixtures. Students see their assigned care contact, the current workflow stage, incoming sharing requests and case details separately. Mobile views retain identity/contact information.
+Login additionally returns `profile:{account_id,name,role,student_number?}` from server fixtures. The header shows the signed-in name/ID with the role beneath, never a shared role label as the identity. The counsellor inbox names the requested student and purpose and opens their case or preselects that student for case creation. Authorized case lists include `student_name` and `student_number` for readable case directories and page context. Authority’s released-response list identifies the already-known requested student; historical general-request releases retain random case IDs only. `state.assigned_counsellor` gives the owning student `{id,name,role}` even before a case exists; unrelated roles get null. Names are synthetic fixtures. Students see their assigned care contact, the current workflow stage, incoming sharing requests and case details separately. Mobile views retain identity/contact information.
 
 ## Keys and persistence
 
@@ -58,3 +58,9 @@ Bodies are limited to 200 KiB. Duplicate JSON names, trailing documents, excessi
 ### Draft revisions
 
 `POST /api/consent-request` accepts optional `replaces_proposal_id`. For a current targeted draft, this must match its current proposal ID. The new proposal ID must be unused, the Authority request must stay the same, and consent must be ungranted. Approved or released text cannot be replaced. Replacement archives the old encrypted draft, clears any approved envelope and requires fresh student consent. Stale approvals or stale editors receive 409. Legacy general-request migration remains compatible.
+
+### Request progress and workspace sessions
+
+`GET /api/authority-requests` returns each authorized request with `status`: `requested`, `awaiting_consent`, `approved` or `released`. Status uses one store snapshot, follows the current proposal and changes back to awaiting consent after revocation. This explicitly permits lifecycle metadata to the requesting Authority; pending text, envelopes, proposal IDs and case associations are excluded. Only released requests include `released_case_id`, which already belongs to the office's visible released cases. This does not authorize pending draft, full-case or meeting-note access.
+
+The UI has role-specific hash routes and restores reload sessions using a tab sessionStorage token and an IndexedDB nonextractable CryptoKey record for one account. `/api/session` validates the token, account and role before the browser uses cached keys. No password or plaintext content is retained. The client enforces its original one-hour deadline; backend idle/absolute expiry remains unchanged. Logout deletes the current local record and revokes the token. A server restart invalidates all tokens. Browser-storage failure, mismatch or missing key fails to sign-in. Closing/duplicating/restoring tabs follows browser sessionStorage behavior; expired IndexedDB records are pruned on subsequent access, not promised to be physically erased at tab closure.
