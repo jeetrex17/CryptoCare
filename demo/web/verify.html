@@ -3,16 +3,16 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CryptoCare | Verify Fabric ledger</title><link rel="stylesheet" href="/style.css"></head>
 <body class="verify-page"><main>
 <header><a href="/">CryptoCare</a><a href="/">Back to workspaces</a></header>
-<section class="intro"><div><p class="ledger-kicker">FABRIC AUDIT EXPLORER</p><h1>Verify Fabric ledger</h1><p class="ledger-intro">Follow the commitments. Keep the care private.</p></div><span class="ledger-label">Read-only · Loopback demo</span></section>
+<section class="intro"><div><p class="ledger-kicker">FABRIC AUDIT EXPLORER</p><h1>Verify Fabric ledger</h1><p class="ledger-intro">Follow the commitments. Keep the care private.</p></div><span class="ledger-label">Read-only</span></section>
 <p class="ledger-scope">A redacted transaction trail. Private records and workspace access stay protected.</p>
 <section class="ledger-panel" aria-labelledby="chain-title">
 <div class="ledger-heading"><div><h2 id="chain-title">Fabric ledger</h2><p>Three organization peers; committed validity and endorsement checks.</p></div><button class="button" id="refresh" type="button" aria-controls="verification">Recheck Fabric ledger</button></div>
 <div id="verification" aria-live="polite" aria-busy="true"><p class="helper">Checking current records...</p></div>
 </section>
-<section class="ledger-panel ledger-keys" aria-labelledby="keys-title"><div class="ledger-heading"><div><h2 id="keys-title">Encryption &amp; access</h2><p>Static demo policy, not the current viewer's permissions.</p></div></div>
+<section class="ledger-panel ledger-keys" aria-labelledby="keys-title"><div class="ledger-heading"><div><h2 id="keys-title">Encryption &amp; access</h2><p>Access by role.</p></div></div>
 <p class="ledger-explainer">The browser encrypts each case, note and referral with a fresh AES-256-GCM key. RSA-OAEP-SHA256 wraps that key for its intended readers. Referrals use a separate key from the full case.</p>
 <dl class="permission-grid">
-<div><dt>Student</dt><dd>Own synthetic case and meeting notes. No referral decryption key.</dd></div>
+<div><dt>Student</dt><dd>Own case and meeting notes. No referral decryption key.</dd></div>
 <div><dt>Counsellor</dt><dd>Case, meeting notes and referral. Can read the protected audit log.</dd></div>
 <div><dt>Authority</dt><dd>Released student-approved anonymous referrals only. No full-case or meeting-note access.</dd></div>
 <div><dt>Oversight</dt><dd>Protected audit metadata. No content decryption key.</dd></div>
