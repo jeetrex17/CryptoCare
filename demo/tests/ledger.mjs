@@ -50,6 +50,7 @@ try{
  mode='invalid';await recheck();await page.getByText('Verification unavailable.',{exact:true}).waitFor();
  mode='503';await recheck();await page.getByText('Verification unavailable.',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Recheck Fabric ledger'}).isEnabled(),true);
  mode='json';payload=structuredClone(fixture);await recheck();mode='delay';await page.getByRole('button',{name:'Recheck Fabric ledger'}).click();await page.getByRole('button',{name:'Checking...'}).waitFor();assert.equal(await page.locator('.block-status.passed').count(),0);while(!release)await new Promise(r=>setTimeout(r,10));release();await page.locator('#verification[aria-busy="false"]').waitFor();
+ mode='json';payload=structuredClone(fixture);payload.events[0].event_type='AUTHORITY_REQUEST_CREATED';payload.integrity.checks[0].event_type='AUTHORITY_REQUEST_CREATED';await recheck();await page.getByRole('heading',{name:'Authority request · historical',exact:false}).waitFor();
  assert(requests.every(url=>new URL(url).pathname==='/api/public/chain'));assert.deepEqual(errors,[]);
  console.log('PASS Ledger UI: empty/success/per-block failure/coverage-only failure/missing/duplicate/malformed checks, invalid response/network error/recovery/in-flight stale-state removal; keyboard; 320-1440px; redacted-only fetch; protected all-role audit permissions unchanged.');
 }finally{await browser.close();server.kill();await rm(tmp,{recursive:true,force:true});}
