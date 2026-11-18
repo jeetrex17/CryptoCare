@@ -352,7 +352,7 @@ func (s *Store) SetConsent(caseID string, granted bool, actorRole string, envelo
 		c, _ := findCase(f, caseID)
 		if c.StudentID != "" {
 			proposal, ok := f.ConsentRequests[caseID]
-			if !ok || !requestTargetsCase(f, proposal, c) || len(envelopes) != 2 || envelopes[1] != proposal.ProposalID {
+			if !ok || granted && !requestTargetsCase(f, proposal, c) || len(envelopes) != 2 || envelopes[1] != proposal.ProposalID {
 				return ErrNoRequest
 			}
 		}
@@ -571,10 +571,13 @@ func (s *Store) CreateConsentRequest(req ConsentRequest, actor string, replaces 
 		if !ok {
 			return ErrNotFound
 		}
-		a, ok := f.AuthorityRequests[req.AuthorityRequestID]
-		if !ok || a.CounsellorID != c.CounsellorID || a.StudentID != c.StudentID || a.StudentID == "" {
+		if req.AuthorityRequestID != "" {
 			return ErrNoRequest
 		}
+		if actor != "counsellor" || c.CounsellorID == "" {
+			return ErrNoRequest
+		}
+		a := AuthorityRequest{}
 		if _, released := findReferral(f, req.CaseID); released {
 			return ErrReleased
 		}
@@ -585,11 +588,9 @@ func (s *Store) CreateConsentRequest(req ConsentRequest, actor string, replaces 
 			}
 		}
 		if old, exists := f.ConsentRequests[req.CaseID]; exists {
-			if f.AuthorityRequests[old.AuthorityRequestID].StudentID != "" {
-				// Compare-and-swap prevents a stale editor overwriting a newer draft.
-				if f.Consent[req.CaseID] || len(replaces) != 1 || replaces[0] != old.ProposalID || req.AuthorityRequestID != old.AuthorityRequestID {
-					return ErrConflict
-				}
+			// Every revision is compare-and-swap; approved text stays locked until revoked.
+			if f.Consent[req.CaseID] || len(replaces) != 1 || replaces[0] != old.ProposalID {
+				return ErrConflict
 			}
 			// Retain every encrypted revision and its audit commitment.
 			f.ConsentRequests[req.CaseID+":"+old.ProposalID] = old
@@ -628,6 +629,5 @@ func AuthorityRequestHash(req AuthorityRequest) string {
 }
 
 func requestTargetsCase(f *file, p ConsentRequest, c CaseRecord) bool {
-	a, ok := f.AuthorityRequests[p.AuthorityRequestID]
-	return ok && a.StudentID != "" && a.StudentID == c.StudentID && a.CounsellorID == c.CounsellorID
+	return p.AuthorityRequestID == "" && p.CaseID == c.CaseID
 }

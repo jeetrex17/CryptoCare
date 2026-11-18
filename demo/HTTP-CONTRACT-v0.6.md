@@ -1,3 +1,5 @@
+> Historical v0.6 contract, superseded by [v0.7](HTTP-CONTRACT-v0.7.md). Authority-targeted requests are retired.
+
 # CryptoCare HTTP contract v0.6 — Fabric-backed runtime
 
 This contract defines the runnable application. Record encryption and student-specific request behavior from v0.5 remain, but workflow authority and audit commitments now live in real Hyperledger Fabric. The legacy local hash chain is retained for validating/migrating old journals and reference unit tests; it is not a runtime substitute for Fabric.

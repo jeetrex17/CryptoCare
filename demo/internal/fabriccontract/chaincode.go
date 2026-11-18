@@ -57,7 +57,7 @@ func (*Chaincode) Invoke(stub shim.ChaincodeStubInterface) *pb.Response {
 		return shim.Error("identity not authorized")
 	}
 	if name == "Health" {
-		b, _ := json.Marshal(map[string]string{"adapter": "hyperledger-fabric", "policy": "cryptocare-v1", "role": who.Role})
+		b, _ := json.Marshal(map[string]string{"adapter": "hyperledger-fabric", "policy": "cryptocare-v2", "role": who.Role})
 		return shim.Success(b)
 	}
 	if len(args) != 1 || len(args[0]) > 4*1024*1024 {

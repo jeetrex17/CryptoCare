@@ -115,7 +115,7 @@ func (s *Service) referralPreview(w http.ResponseWriter, r *http.Request, role s
 		return
 	}
 	if !s.targetedForCase(c) {
-		writeErr(w, 409, "a student-specific Authority request is required")
+		writeErr(w, 409, "a counsellor-initiated proposal is required")
 		return
 	}
 	env := s.st.ApprovedReferral(c.CaseID)

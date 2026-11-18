@@ -2,7 +2,7 @@
 
 A working local demonstration of consent-controlled college counselling information sharing, backed by **Hyperledger Fabric 2.5.16**.
 
-Authority requests information about a selected student. The assigned counsellor writes a purpose-specific response, the student approves the exact draft, and the counsellor releases that unchanged response. Full cases and meeting notes remain encrypted and unavailable to Authority.
+The assigned counsellor initiates a support referral without identifying the student. The student reviews the exact draft and chooses whether to approve it; only then can the counsellor release it to Authority. Authority receives a random reference and the approved encrypted referral, with no student roster, student identity metadata or access to pending drafts, full cases or meeting notes.
 
 ## Run
 
@@ -38,7 +38,7 @@ Subsequent starts use the same `--db` command without `--migrate-to-fabric`. Exi
 
 Names, student numbers, purpose text, counselling content, passwords and encryption keys are not sent to Fabric by the normal application. Fabric records random IDs, opaque account references and commitments. A peer/endorsement/ordering failure never becomes a local success. Interrupted commits are reconciled from a durable prepared snapshot.
 
-Each role has separate task pages. Students have case, meeting-note and sharing-approval pages; counsellors have an assigned-case directory and case sections; Authority has request creation and a filtered status list. Ctrl+R retains a server-verified tab session and current page until expiry. Passwords and decrypted records are not cached.
+Each role has separate task pages. Students have case, meeting-note and sharing-approval pages; counsellors have an assigned-case directory and case sections; Authority has a released-referral inbox with no enrollment directory or request-creation flow. Ctrl+R retains a server-verified tab session and current page until expiry. Passwords and decrypted records are not cached.
 
 ## Test
 
@@ -64,7 +64,7 @@ The network runs on one host with one operator and a single Raft orderer. Logica
 ## Documentation
 
 - [Actual Fabric architecture and startup](HYPERLEDGER.md)
-- [Current HTTP contract v0.6](demo/HTTP-CONTRACT-v0.6.md)
+- [Current HTTP contract v0.7](demo/HTTP-CONTRACT-v0.7.md)
 - [Security assumptions and threat tests](SECURITY.md)
 - [Presenter guide](demo/DEMO.md)
 - [Synthetic accounts](demo/DEMO-CREDENTIALS.md)

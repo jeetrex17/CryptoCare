@@ -166,7 +166,7 @@ func Validate(s State) error {
 		}
 	}
 	for key, p := range s.Proposals {
-		if !id("proposal", key) || !digest.MatchString(p.Hash) || s.Cases[p.CaseID].Student == "" || s.Requests[p.RequestID].Counsellor != s.Cases[p.CaseID].Counsellor {
+		if !id("proposal", key) || !digest.MatchString(p.Hash) || s.Cases[p.CaseID].Student == "" || p.RequestID != "" && s.Requests[p.RequestID].Counsellor != s.Cases[p.CaseID].Counsellor {
 			return errors.New("invalid proposal")
 		}
 	}
@@ -205,8 +205,7 @@ func Apply(old State, c Command, actor Actor) (State, error) {
 	own := exists && actor.Role == "counsellor" && actor.Ref == cs.Counsellor
 	targeted := func(pid string) bool {
 		p, ok := s.Proposals[pid]
-		r := s.Requests[p.RequestID]
-		return ok && p.CaseID == c.CaseID && r.Student == cs.Student && r.Counsellor == cs.Counsellor
+		return ok && p.CaseID == c.CaseID && p.RequestID == ""
 	}
 	if c.Action != "REFERRAL_CONSENT_REVOKED" && !digest.MatchString(c.Hash) {
 		return fail("invalid content commitment")
@@ -231,24 +230,16 @@ func Apply(old State, c Command, actor Actor) (State, error) {
 		}
 		s.Notes[c.NoteID] = Note{c.CaseID, c.Hash}
 	case "AUTHORITY_REQUEST_CREATED":
-		if actor.Role != "authority" || !id("request", c.RequestID) || c.Student == "" || Assigned(c.Student) != c.Counsellor {
-			return fail("request not authorized")
-		}
-		if _, ok := s.Requests[c.RequestID]; ok {
-			return fail("duplicate request")
-		}
-		s.Requests[c.RequestID] = Request{c.Student, c.Counsellor, c.Hash}
+		return fail("Authority-initiated requests are retired")
 	case "REFERRAL_CONSENT_REQUESTED":
-		r, ok := s.Requests[c.RequestID]
-		if !own || !ok || r.Student != cs.Student || r.Counsellor != cs.Counsellor || s.Referrals[c.CaseID] != "" || !id("proposal", c.ProposalID) {
+		if !own || c.RequestID != "" || s.Referrals[c.CaseID] != "" || !id("proposal", c.ProposalID) {
 			return fail("draft not authorized for this student")
 		}
 		if _, ok := s.Proposals[c.ProposalID]; ok {
 			return fail("immutable proposal identity reused")
 		}
 		if current := s.Current[c.CaseID]; current != "" {
-			legacy := s.Requests[s.Proposals[current].RequestID].Student == ""
-			if c.Replaces != current || !legacy && (s.Approvals[c.CaseID].Hash != "" || s.Proposals[current].RequestID != c.RequestID) {
+			if c.Replaces != current || s.Approvals[c.CaseID].Hash != "" {
 				return fail("approved or stale draft cannot change")
 			}
 		} else if c.Replaces != "" {
@@ -258,7 +249,7 @@ func Apply(old State, c Command, actor Actor) (State, error) {
 		s.Current[c.CaseID] = c.ProposalID
 		delete(s.Approvals, c.CaseID)
 	case "REFERRAL_CONSENT_GRANTED", "REFERRAL_CONSENT_REVOKED":
-		if !exists || actor.Role != "student" || actor.Ref != cs.Student || s.Referrals[c.CaseID] != "" || c.ProposalID != s.Current[c.CaseID] || !targeted(c.ProposalID) {
+		if !exists || actor.Role != "student" || actor.Ref != cs.Student || s.Referrals[c.CaseID] != "" || c.ProposalID == "" || c.ProposalID != s.Current[c.CaseID] || c.Action == "REFERRAL_CONSENT_GRANTED" && !targeted(c.ProposalID) {
 			return fail("consent not authorized for current proposal")
 		}
 		if c.Action == "REFERRAL_CONSENT_GRANTED" {

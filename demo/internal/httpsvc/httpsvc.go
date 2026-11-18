@@ -175,7 +175,7 @@ func (s *Service) state(w http.ResponseWriter, r *http.Request, role string) {
 	views := []map[string]string{}
 	for _, c := range cs {
 		v := map[string]string{"case_id": c.CaseID}
-		if role != "authority" || s.targetedForCase(c) {
+		if role != "authority" {
 			v["student_id"] = c.StudentID
 			v["counsellor_id"] = c.CounsellorID
 			for _, st := range students {
@@ -383,13 +383,8 @@ func (s *Service) referral(w http.ResponseWriter, r *http.Request, role string) 
 			writeErr(w, 404, "no referral")
 			return
 		}
-		// Authority receives the released response and its request reference,
-		// never the confidential case envelope or case key.
-		_, proposals := s.st.RequestSnapshot()
+		// Only a random reference and the approved encrypted referral leave the care relationship.
 		view := map[string]any{"case_id": rec.CaseID, "envelope": json.RawMessage(rec.EnvelopeJSON)}
-		if p, ok := proposals[rec.CaseID]; ok {
-			view["authority_request_id"] = p.AuthorityRequestID
-		}
 		writeJSON(w, 200, view)
 	default:
 		writeErr(w, 405, "GET or POST")

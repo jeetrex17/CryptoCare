@@ -168,6 +168,9 @@ func TestEligibleStudentAndPerAccountKeys(t *testing.T) {
 		tok := tokenWithPassword(t, srv.URL, id)
 		_, b := call(t, "GET", srv.URL+"/api/keys/public", tok, nil)
 		pubs := b["public_keys"].(map[string]any)
+		if id == "authority" && len(pubs) != 1 {
+			t.Fatal("Authority received a student public-key directory")
+		}
 		for key := range pubs {
 			if key != id && !(assignedTo(key) == id) && key != assignedTo(id) && key != "authority" {
 				t.Fatalf("unrelated key directory entry %s -> %s", id, key)
