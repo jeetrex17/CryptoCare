@@ -1,6 +1,5 @@
-// CryptoCare demo policy service (HTTP contract v0.1). Ciphertext-only
-// storage; browser WebCrypto owns encryption; simulated local hash-chain
-// audit; demo separate synthetic-account sessions. Local only: binds 127.0.0.1.
+// CryptoCare Fabric-backed local development API. Encrypted content stays off-chain;
+// real chaincode and committed organization endorsements enforce workflow state.
 package main
 
 import (
@@ -10,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"cryptocare-demo/internal/fabricledger"
 	"cryptocare-demo/internal/httpsvc"
 	"cryptocare-demo/internal/store"
 )
@@ -32,8 +32,23 @@ func main() {
 	if err := svc.ConfigureKeys(dbPath + ".keys.json"); err != nil {
 		log.Fatalf("open synthetic key vault: %v", err)
 	}
+	config := os.Getenv("CRYPTOCARE_FABRIC_CONFIG")
+	if config == "" {
+		log.Fatal("CRYPTOCARE_FABRIC_CONFIG is required; start the real network with python3 network/manage.py up/deploy. No simulated ledger fallback is available.")
+	}
+	ledger, err := fabricledger.Open(config)
+	if err != nil {
+		log.Fatalf("Fabric configuration: %v", err)
+	}
+	defer ledger.Close()
+	if err = svc.ValidateForMigration(); err != nil {
+		log.Fatal(err)
+	}
+	if err = st.AttachFabric(ledger, os.Getenv("CRYPTOCARE_FABRIC_IMPORT") == "1"); err != nil {
+		log.Fatalf("attach real Fabric ledger: %v", err)
+	}
 	log.Printf("CryptoCare demo policy service on http://%s (db %s)", addr, dbPath)
-	log.Printf("DEMO HARNESS: separate synthetic-account sessions, simulated local-hash-chain audit, ciphertext-only storage")
+	log.Printf("DEMO HARNESS: separate synthetic-account sessions, Hyperledger Fabric committed workflow and audit, ciphertext-only storage")
 	server := &http.Server{Addr: addr, Handler: svc.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	log.Fatal(server.ListenAndServe())
 }

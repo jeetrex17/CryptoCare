@@ -1,3 +1,5 @@
+> Historical/target-design document. The runnable Fabric implementation is documented in [HYPERLEDGER.md](HYPERLEDGER.md), [HTTP contract v0.6](demo/HTTP-CONTRACT-v0.6.md) and [SECURITY.md](SECURITY.md). Anonymous-referral/ZK/emergency or deployment claims below do not override the implemented contract.
+
 # CryptoCare — Blockchain Design
 
 > Target architecture / design notes. The current local executable is defined by [HTTP contract v0.5](demo/HTTP-CONTRACT-v0.5.md) and [threat validation](SECURITY.md). The current executable uses identified student-specific Authority requests and protects counselling content. Anonymous-referral claims below describe the historical/alternative design. Fabric, institutional authentication, and independent key custody are not implemented by the demo.

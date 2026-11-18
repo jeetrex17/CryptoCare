@@ -1,72 +1,72 @@
 # CryptoCare
 
-A local demonstration of **consent-controlled counselling information sharing** for a college.
+A working local demonstration of consent-controlled college counselling information sharing, backed by **Hyperledger Fabric 2.5.16**.
 
-Authority identifies a student and explains what information it needs. The application routes the request to that student’s assigned counsellor. The counsellor drafts a minimal response, the student reviews it, and only the exact approved response can be released.
-
-**Authority already knows the requested student’s identity.** This workflow protects confidential counselling content; it does not claim to hide identity from the requesting office.
+Authority requests information about a selected student. The assigned counsellor writes a purpose-specific response, the student approves the exact draft, and the counsellor releases that unchanged response. Full cases and meeting notes remain encrypted and unavailable to Authority.
 
 ## Run
+
+Requires Linux amd64, Python 3, Go 1.26.6+ and internet access for the initial pinned Fabric/Go dependency downloads. Docker and root privileges are not required.
 
 ```sh
 cd demo
 python3 run.py
 ```
 
-Open [CryptoCare](http://localhost:8080). Requires Python 3 and Go 1.26.6+. Use [synthetic accounts](demo/DEMO-CREDENTIALS.md) and fictional data only.
+Open [CryptoCare](http://localhost:8080), using [published synthetic accounts](demo/DEMO-CREDENTIALS.md) and fictional data only. First start downloads verified official Fabric binaries, builds the chaincode/application and starts three organization peers, their chaincode services and a Raft orderer. Later starts retain their ledgers and identities.
 
-The default command keeps using `demo/data/synthetic-demo.json` and its matching key file. `--fresh` deliberately creates a separate empty temporary database on each run; it does not delete older cases. This v0.5 update does **not** require `--fresh` for v0.3/v0.4 data. Restart the server after updating. Use `python3 run.py --db /path/to/your/db.json` to resume a particular earlier database; the launcher prints its exact resume command. See the [demo guide](demo/DEMO.md).
+To retain an existing compatible database and its matching `.keys.json` vault, use an explicit one-time migration:
 
-The interface uses compact forms, bordered paper cards and nearby actions. Unsent text is protected when navigating within the workspace; Verify opens separately. The workspace has separate task pages for each role. Browser reload keeps the verified session, selected page and account decryption capability for up to one hour. Restart the server once after updating to load the session/status handlers; no data reset is needed. See [workspace controls](demo/DEMO.md#using-the-workspace).
-
-## The workflow
-
-```mermaid
-flowchart LR
-    A[Authority: student ID + purpose] --> C[Assigned counsellor]
-    C --> D[Minimal case-specific draft]
-    D --> S[Owning student reviews]
-    S -->|consent| R[Counsellor releases exact approved response]
-    R --> A
+```sh
+python3 run.py --db /path/to/your/db.json --migrate-to-fabric
 ```
 
-1. Authority selects an enrolled student and states the purpose and minimum information required. The server determines the assigned counsellor; the client cannot route it to someone else.
-2. The counsellor’s inbox identifies the student and request. It opens that student’s existing case or preselects them when creating a case.
-3. The counsellor writes a separate response for that student. A request for one student cannot be attached to another student’s case, including under the same counsellor.
-4. The student sees who requested the information, why, and the exact draft. Creating a case or sending an Authority request never automatically asks for consent.
-5. After approval, the counsellor reviews and releases the unchanged encrypted response. Revocation before release blocks it; already delivered information cannot be recalled.
-6. Authority sees the response associated with its requested student and purpose. It still cannot retrieve the full case, initial case summary, meeting notes or their decryption keys.
+Subsequent starts use the same `--db` command without `--migrate-to-fabric`. Existing ciphertext and RSA keys are preserved. Migration commits a current-state checkpoint; old local events are not falsely presented as historical Fabric transactions. Back up the database/vault and `network/.state/`.
 
-## Who can see what?
+`--fresh` creates a separate temporary database namespace. It does not delete old cases or reset Fabric. Never use it merely to apply code changes.
 
-| Role | Access |
+## Actual implementation
+
+| Component | Role |
 |---|---|
-| Student | Own case, initial summary, dated meeting notes, assigned counsellor and explicit sharing request |
-| Counsellor | Own assigned students’ cases/notes, addressed student requests, drafts and approved responses |
-| Authority | Basic enrollment identity/assignment, its student-specific requests, and released approved responses |
-| Case-system admin | Encrypted storage/metadata through the API; no content private-key fixture |
-| Oversight | Audit and consistency checks; no content private-key fixture |
+| Browser WebCrypto | AES-256-GCM encryption, per-account RSA-OAEP key wrapping, exact draft review |
+| Go API and off-chain snapshot | Login/ownership checks and encrypted records; no JSON-only ledger fallback |
+| Fabric chaincode | Independent MSP-identity/assignment checks, proposal/consent/revocation/release rules and MVCC |
+| Three organization peers | CareMSP, AdministrationMSP, OversightMSP; separate ledgers/processes |
+| Required endorsement | CareMSP **and** OversightMSP peer signatures |
+| Fabric audit | Real transaction IDs, block hashes/validity and verified endorsements |
 
-**Initial case summary** is the opening overview. **Meeting notes** are dated follow-ups. Both are confidential to the student and assigned counsellor and are never automatically copied into a response.
+Names, student numbers, purpose text, counselling content, passwords and encryption keys are not sent to Fabric by the normal application. Fabric records random IDs, opaque account references and commitments. A peer/endorsement/ordering failure never becomes a local success. Interrupted commits are reconciled from a durable prepared snapshot.
 
-## Encryption and audit
+Each role has separate task pages. Students have case, meeting-note and sharing-approval pages; counsellors have an assigned-case directory and case sections; Authority has request creation and a filtered status list. Ctrl+R retains a server-verified tab session and current page until expiry. Passwords and decrypted records are not cached.
 
-The browser encrypts case content, meeting notes and pending drafts using fresh AES-256-GCM keys wrapped with per-account RSA-OAEP-SHA256 keys. Authority receives a separately encrypted approved response after consent and release. Administrative request identities/purposes and ownership are server-visible metadata.
+## Test
 
-Records, consent and audit mutations commit together in one local JSON journal. A persisted hash chain checks links, record identifiers, request/draft coverage and consent commitments. `/verify.html` shows a redacted loopback-only view with no case/student/request IDs, actors, envelopes or tokens.
+From the repository root:
 
-These are server-reported local consistency checks. The executable does **not** run Hyperledger Fabric, independent endorsements, external anchoring or zk-SNARKs. The Fabric and anonymous-referral documents in this repository are historical/target design notes, not the current executable contract.
+```sh
+python3 network/bootstrap.py
+export CRYPTOCARE_FABRIC_CONFIG="$PWD/network/.state/client.json"
+cd demo
+go test -race ./...
+go vet ./...
+npm ci
+PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm test
+npm run test:fabric-faults
+```
+
+Use `npx playwright install chromium` and omit the executable-path override if using Playwright's bundled browser. Real Go integration tests require the configuration above; without it they explicitly skip rather than simulate Fabric. The fault suite temporarily interrupts only this development network and should not run during a presentation or concurrently with other network tests.
 
 ## Limits
 
-Credentials are published synthetic fixtures, and the provisioning server knows the passwords used to encrypt private-key fixtures. A host administrator can recover keys and rewrite both data and audit. This is not zero knowledge, real college authentication, production key custody or independent tamper-proof history. Authorized readers can copy content, and human review must prevent excessive disclosure. Structural checks cannot certify the meaning of encrypted text.
+The network runs on one host with one operator and a single Raft orderer. Logical organizations and signatures are real, but independent institutional administration is not. Published fixture passwords and a server-held development Fabric signing wallet are not real college identity provisioning or personal student key custody. Nonextractable browser keys do not protect against a compromised host/browser or authorized readers copying plaintext. Use fictional data only.
 
-The current demo supports one immutable response proposal and one release per case, except explicit replacement of an obsolete general-request proposal during upgrade. Reassignment, institutional enrollment, Authority follow-up replies, emergency disclosure, multi-process database use and crash/power-loss durability are outside this local executable.
+## Documentation
 
-## References
+- [Actual Fabric architecture and startup](HYPERLEDGER.md)
+- [Current HTTP contract v0.6](demo/HTTP-CONTRACT-v0.6.md)
+- [Security assumptions and threat tests](SECURITY.md)
+- [Presenter guide](demo/DEMO.md)
+- [Synthetic accounts](demo/DEMO-CREDENTIALS.md)
 
-- [Current HTTP contract v0.5](demo/HTTP-CONTRACT-v0.5.md)
-- [Threat model and test evidence](SECURITY.md)
-- [Demo walkthrough and tests](demo/DEMO.md)
-- [Historical/target system design](SYSTEM_DESIGN.md)
-- [Fabric target notes](HYPERLEDGER.md)
+Older architecture/anonymous-referral/ZK documents are historical or proposed designs; the runnable contract above is authoritative. Fabric does not implement zk-SNARKs, automatic emergency disclosure, real enrollment administration or production key recovery.

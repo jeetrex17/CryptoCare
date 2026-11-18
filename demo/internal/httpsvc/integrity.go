@@ -3,6 +3,7 @@ package httpsvc
 import (
 	"cryptocare-demo/internal/audit"
 	"cryptocare-demo/internal/store"
+	"errors"
 )
 
 // integrity verifies both chain links and coverage, binding records by type AND identifier.
@@ -92,4 +93,14 @@ func (s *Service) integrity() ([]audit.Event, []audit.CheckResult, bool) {
 		}
 	}
 	return events, checks, valid
+}
+
+// ValidateForMigration checks the legacy journal before its explicit checkpoint.
+// It proves local self-consistency, not historical Fabric endorsement.
+func (s *Service) ValidateForMigration() error {
+	_, _, valid := s.integrity()
+	if !valid {
+		return errors.New("legacy ciphertext/audit coverage is inconsistent; refusing Fabric migration")
+	}
+	return nil
 }

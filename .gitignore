@@ -38,3 +38,14 @@ bin/
 # Local browser test dependencies and evidence
 node_modules/
 evidence/
+
+# Local Fabric binaries, ledgers, TLS material and process logs
+network/runtime/
+network/.state/
+
+__pycache__/
+*.pyc
+
+# Source scripts for Fabric's external builder (not generated binaries)
+!network/builder/bin/
+!network/builder/bin/*

@@ -1,66 +1,68 @@
-# Threat model and validation
+# CryptoCare security boundaries and validation
 
-Scope: the runnable local synthetic demo in `demo/`, contract [v0.5](demo/HTTP-CONTRACT-v0.5.md). Design documents describe a larger target; Fabric, college authentication, independent keys and real deployment are not implemented. Use fictional data. There is no claim that testing proves the absence of every possible vulnerability.
+Scope: the runnable Fabric-backed local development application in `demo/`, [HTTP contract v0.6](demo/HTTP-CONTRACT-v0.6.md). Fabric 2.5.16 is actually running; the old local hash chain is retained only for legacy migration checks/reference unit fixtures. No claim is made that tests prove the absence of every vulnerability.
 
-## Assets, actors, and trust boundaries
+## Assets and trust
 
-Protected assets are case content, session-note dates/text, student/counsellor ownership, response consent and approved content, account keys/tokens, and audit consistency. Three student accounts and two counsellor accounts exercise horizontal separation; Authority, case-admin and oversight exercise different privileges. Authority is allowed to know enrollment identity and assignment and to request information about a specific student; this is content confidentiality, not identity anonymity. Roles alone never grant participant case access.
+Protected assets include counselling/meeting content, record ownership, the exact approved response, per-account encryption keys, Fabric client signing keys and consistency of off-chain ciphertext with committed ledger state.
 
-The API trusts its fixed enrollment/assignment registry and authenticated account identity. It treats browser IDs, role claims, envelopes, consent changes, and HTTP inputs as untrusted. The browser uses WebCrypto and imports only its own private RSA key as nonextractable. The server provisions published password-encrypted fixture keys, so the operator remains trusted for key custody and served JavaScript. The local disk journal commits records and audit together. There is no independent auditor/anchor outside the server’s control.
+The browser performs AES-GCM encryption and per-account RSA wrapping. The API authenticates published synthetic accounts and holds a **custodial development Fabric wallet** with an X.509 signing identity per fixture account. Chaincode derives its actor from the verified MSP/certificate, rather than a caller's role field. Fixed enrollment/assignment fixtures are trusted by both the app and chaincode. This is not real college authentication, student-held blockchain signing, account activation, certificate lifecycle administration, HSM custody or personal nonrepudiation.
 
-## Threat-to-evidence matrix
+Fabric's CareMSP and OversightMSP peers must both endorse a workflow change. AdministrationMSP maintains a third ledger. The API compares committed state/receipts across all three peers. All peers, the Raft orderer and their three chaincode services are separate real processes, but **one host/operator controls all organizations, CAs and fixture credentials**. This is a development topology, not independent production governance or high availability.
 
-| Category / threat | Enforced behavior | Validation evidence |
+Client/peer and ordering connections use TLS. Receipt validation checks committed transaction validity, block data hashes, enrollment certificate trust, endorsement signatures and required MSPs. External chaincode transport is unencrypted only on loopback, as permitted for a simple development setup; production deployment needs independently secured chaincode transport and organizational administration.
+
+## Invariant-to-test map
+
+| Threat | Enforced boundary | Evidence |
 |---|---|---|
-| Spoofing / role or account override | Server derives account and role from credentials; revoked/expired tokens fail; no role-picker minting | `TestAccountKeyBoundaryAndRestart`, session expiry/revocation tests, browser logout/reload checks |
-| Elevation / counsellor reads another counsellor’s student | Every case, notes, preview, release and case-list operation checks account ownership and assignment | `TestAccountOwnershipAcrossAllCaseRoutes`, `TestEligibleStudentAndPerAccountKeys`, `tests/workspace.mjs` |
-| Disclosure / student reads or consents for another student | Owner account required, even for another account with the same role; unrelated cases return 404 | `TestAccountOwnershipAcrossAllCaseRoutes`, multi-account browser decryption and note checks |
-| Tampering / forged enrollment, wrong recipient, duplicate case | Only eligible assigned students can be selected; counselor is server-derived; exact account recipient sets; uniqueness checked inside the mutation | Eligible-student tests, malformed-envelope tests, concurrent duplicate tests |
-| Workflow bypass / automatic or unsolicited consent | Cases have no prompt by default; Authority must initiate, the assigned counsellor must explicitly draft, and the student must approve the current proposal | `TestReferralStagesCannotBeSkipped`, `TestConsentDraftTamperAndRestart`, multi-account browser no-request and distinct-text assertions |
-| Student targeting / one counsellor chooses the wrong student | Requests bind the exact enrolled student; assigned counsellor is server-derived; same-counsellor cross-student draft reuse is rejected | `TestAuthorityTargetsEnrolledStudentAndServerDerivesCounsellor`, `TestSameCounsellorCannotUseRequestForAnotherStudent`, `tests/workspace.mjs` |
-| Upgrade / general request gains new identity or consent | Obsolete general drafts require targeted reissue and fresh consent; archived commitments remain verifiable; old completed releases do not gain identity metadata | `TestLegacyGenericDraftRequiresTargetedReissueWithoutLosingHistory`, `TestHistoricalGenericReleaseIsNotRetroactivelyIdentified` |
-| Tampering / counselor substitutes a request after approval | Student commits exact encrypted envelope; release compares bytes atomically; counselor decrypts and reviews it | Ownership-route tests, `TestConsentCannotBeReplacedAfterRelease`, multi-account browser approval/revoke/reapprove/release |
-| Race / consent revoked during release | Revoke, envelope comparison and referral release serialize under one store lock; released consent is immutable | `TestConcurrentConsentReferralRace` runs 50 owned-case trials under Go race detector |
-| Disclosure / Authority accesses full case, notes or unapproved draft | Authority may read basic enrollment identity and its targeted requests; only released approved responses expose case linkage. Full-case/note/preview and content-key access remain denied | Go role/ownership/key suites, `tests/workspace.mjs` |
-| Disclosure / shared role key exposes another student | Separate RSA pair and password-encrypted fixture per account; own-key endpoint and public directory scoped; nonextractable browser private keys | `TestEligibleStudentAndPerAccountKeys`, key-boundary/restart tests, real multi-account browser encryption/decryption |
-| Tampering / edited, deleted, orphaned or transplanted record | Hash-chain and bidirectional coverage checks bind type and case/note ID; current consent commitments also checked | Audit tamper/truncation/deletion tests, `TestApprovedReferralTamperingIsDetected`, browser AES-GCM tamper rejection |
-| Tampering / consent flag diverges from latest consent event | Current flag must agree with latest grant/revoke; active approved envelope must match grant hash; released envelope must match approval | Consent-history tamper regression tests and global/scoped audit coverage checks |
-| Reliability / failed write or restart changes permissions or keys | Mutation rollback; paired generation/key binding; no silent key replacement; account ownership persists | Store rollback/restart suite, key-vault suite, ownership restart test, browser server restart |
-| Input ambiguity / request smuggling between JSON interpretations | Duplicate names, trailing documents and excessive nesting rejected; exact envelope schema and crypto lengths | `TestMalformedEnvelopeAndAmbiguousJSON` and existing body-size/recipient tests |
-| Web attacks / hostile-site access, framing or injected markup | Loopback host/origin checks, no permissive CORS, bearer authorization, CSP, anti-framing and escaped UI text | `TestLocalOriginAndSecurityHeaders`; browser flows run with these headers |
-| Disclosure / key files, logs or public Verify reveal content | Asset allowlist, vault outside web root with 0600 mode; explicit redacted public DTOs; no body/token logging | Existing traversal/vault/public redaction tests, browser persisted-plaintext/log checks, `tests/ledger.mjs` |
-| Denial of service / large or slow requests | 200 KiB body limit, login failure throttling, HTTP header/body/idle timeouts | Body-size/login-throttle tests; configured executable HTTP limits inspected; no load-test or distributed DoS claim |
-| Repudiation / missing action history | Successful mutations append audit events in the same commit; counsellor views scoped, oversight global | Store/audit tests and multi-case browser audit. Events identify role/case, not independently signed individuals; cryptographic nonrepudiation remains unimplemented. |
+| HTTP role/account spoofing | Credentials derive the account/role; bodies cannot override it; expiry/revocation deny replay | Existing account/session/ownership Go suites and `workspace.mjs` |
+| Chaincode role spoofing / bypassing HTTP | Signed MSP/X.509 identity maps to fixed application actor; chaincode checks role, ownership and assignment independently | `TestRealFabricWorkflowAndEndorsements` invokes Fabric directly with wrong account identities |
+| Counsellor reads/writes another counsellor's student | HTTP case/key boundaries plus on-chain ownership checks | `TestAccountOwnershipAcrossAllCaseRoutes`, `TestEligibleStudentAndPerAccountKeys`, real multi-account browser flow |
+| Wrong student under the same counsellor | Authority request binds exact student/counsellor; draft and approval bind current proposal | `TestSameCounsellorCannotUseRequestForAnotherStudent`, real Gateway wrong-request/wrong-student tests |
+| Unsolicited/automatic consent | Cases and Authority requests do not grant consent; counsellor must draft, owning student must approve | `TestReferralStagesCannotBeSkipped`, browser empty-sharing and explicit-approval checks |
+| Stale/replaced or edited approved draft | Fresh immutable proposal identity, compare-and-swap replacement and approval lock | `TestDraftRevisionRequiresFreshConsentAndKeepsHistory`, real Gateway stale/edit tests and browser revision flow |
+| Altered release / revoked approval | Chaincode atomically compares current approved hash and proposal before release; delivery locks further revocation | Real Gateway altered-release/revocation tests, Go store race/ownership suites and browser exact release |
+| Concurrent transactions | Expected state version plus real Fabric MVCC; only the committed projection installs locally | `TestRealFabricWorkflowAndEndorsements` submits two real conflicting writes and verifies one success |
+| Required endorsement unavailable | No local success; mutation fails 503, unsent text remains | `fabric-faults.mjs` stops the actual Oversight chaincode service |
+| Orderer unavailable / commit uncertain | Prepared snapshot precedes submission; no install without valid commit and matching peers; reconcile before retry | Real orderer-outage test, `TestRealFabricPreparedRecoveryAndTamperRefusal` |
+| Peer unavailable / stale proof | Protected reads and public verification require peer agreement; no cached verification success fallback | Real peer-outage test; Verify UI in-flight/network/malformed-state suite |
+| Crash after remote commit | Matching durable preparation rolls forward after restart; uncommitted preparation cannot install | `TestRealFabricPreparedRecoveryAndTamperRefusal` uses actual Fabric commits |
+| Changed off-chain JSON | Complete snapshot and individual record/ownership commitments must match Fabric; persisted file re-read on verification | Real off-chain tamper-refusal test and browser encrypted-record checks |
+| History/endorsement forgery | Actual Fabric key history, tx validity bitmap, block data/header hashes and trusted endorsement signatures are inspected across peers | Real Gateway receipt assertions; three-peer height/hash agreement |
+| Legacy history misrepresented as Fabric | Explicit validated migration checkpoint; no fabricated historical Fabric actions | Real checkpoint/recovery test; migration flag required for populated data |
+| Full case / notes / pending draft disclosed to Authority | Role/ownership/key endpoints deny access; only lifecycle metadata and released response linkage are exposed | Existing Go authorization/key suites, `TestAuthorityRequestProgressDoesNotExposePendingContent`, real browser decryption/denial tests |
+| Public Verify leaks identity/content | Explicit redacted DTO includes only event/time/block/transaction/MSP metadata, not case/note/request IDs, application actor refs, ciphertext hashes or envelopes | Go public DTO/reference tests and real browser public redaction assertion |
+| At-rest/on-wire application plaintext leak | Fresh AES-GCM record keys and per-account RSA-OAEP recipients; no plaintext dates/content in journal or Fabric command fields | Real browser encryption/tamper/recipient tests; typed hash-only chaincode commands |
+| Key fixture exposed to another account | Own-account private fixture endpoint; no admin/Authority full-case key; nonextractable browser import | Existing key-boundary/restart tests and real browser crypto checks |
+| Reload cache impersonation | Server revalidates token/account/role; only current nonextractable key cached; logout deletes/revokes; expiry/mismatch/restart fail closed | Real browser session/cache tests |
+| Hostile web origin / injected UI text | Loopback host/origin restrictions, bearer tokens, CSP/anti-framing, escaped output and exact static asset allowlist | `TestLocalOriginAndSecurityHeaders` and browser flows with real headers |
+| Full network restart loses data | Normal down/up retains ledger/MSP material and transaction identities | Real native network restart fault test |
 
-## Residual risks and explicit exclusions
+Reference Go tests explicitly instantiate the old local store to validate historical records and established policy cases. They are not evidence that a Fabric network ran. Real integration tests explicitly skip without `CRYPTOCARE_FABRIC_CONFIG`; the documented validation command supplies it and does not substitute mocks.
 
-- **Published accounts:** anyone knowing another fixture password can sign in as it. The demo does not authenticate real people, provide account enrollment/recovery, or administer assignments. This is intentional test data, not a production authentication design.
-- **Trusted host and server:** the operator knows fixture passwords and controls JavaScript, data and audit. They can recover keys, change content and rewrite both records and chain. Local hashes are not tamper-proof history or independent verification. Tokens and nonextractable keys cannot protect against a compromised browser, malicious extension, XSS with code execution, debugger or host administrator.
-- **Metadata:** the server knows account ownership and a fixed synthetic roster. Envelope recipient account IDs, timestamps, sizes and event counts can reveal relationships/activity. Local unauthenticated Verify exposes redacted timing/counts. Counsellor-scoped audit may expose opaque neighboring chain hashes, not the neighboring cases’ IDs/content. No traffic-analysis or institutional anonymity claim is made.
-- **Authorized disclosure and inference:** the assigned counsellor knows the student. Readers can copy plaintext. A modified authorized client may encrypt identifying or unusable content; structural validation cannot prove semantic data minimization or correct RSA wrapping. The normal flow uses a counselor-authored, case-specific draft, student review, and counselor decryption/review. Administrative Authority requests intentionally include the selected student reference and purpose. These are server-visible; they do not authorize access to counselling records. Emergency disclosure and Authority replies are outside this executable; there is no override shortcut.
-- **Persistence and availability:** normal restart and write-error rollback are tested. The single-process JSON journal has no database transactions across hosts, process lock, fsync-based crash guarantee, backup/retention system or disaster recovery. Do not run two writers on one journal. Resource exhaustion, malicious authorized flooding, distributed abuse and multi-device credential theft are not solved by demo throttling.
-- **Production:** no TLS service, institutional identity, managed device policy, hardened/independent key custody, key rotation/revocation/recovery, external audit anchoring, signed actor attestations, Fabric network, regulatory review or real-student deployment has been delivered. These require a separate deployment design and review.
+## Deliberate permissions and remaining limits
 
-## Reproduce validation
+- **Known identity:** Authority intentionally selects an enrolled student and knows that identity. Request purposes/identities are server-visible administrative metadata. This is content confidentiality, not identity anonymity.
+- **Workflow metadata:** Authority may now see with-counsellor, awaiting-consent, approved-awaiting-release and released statuses. Pending text, approval envelopes, proposal IDs and case association before release remain denied.
+- **Authorized disclosure:** Student/counsellor readers can copy plaintext. The server/chaincode cannot prove the semantic correctness of encrypted text or RSA wrapping. Human purpose/minimization review remains necessary. No emergency identity-release override or Authority reply workflow is implemented.
+- **Ledger metadata:** Organization peers see opaque ownership relationships, random record IDs, sizes, version counters and transaction timing. Public loopback Verify exposes redacted activity timing/counts. No traffic-analysis protection or zero-knowledge protocol is claimed.
+- **Host custody:** The operator knows fixture passwords and can obtain all development signing/encryption fixtures. Nonextractable keys and Fabric cannot protect against compromised hosts, extensions, same-origin code execution or an operator controlling all organizations. Independent governance requires genuinely separate administrators and protected identity/key custody.
+- **Local availability:** One orderer is a single point of failure; the app deliberately requires three-peer verification for protected reads. The external encrypted snapshot/vault remains necessary for content availability. Fabric stores commitments, not a backup of the encrypted records. Back up both off-chain data and `network/.state/`.
+- **Migration trust:** Local history checks establish self-consistency, not independent truth. An authorized migration administrator can import a checkpoint; its earlier actions are not retroactively Fabric-endorsed.
+- **Browser reload persistence:** Tab sessionStorage holds the bearer token/reference; IndexedDB retains the active account's nonextractable CryptoKey. No passwords/raw key bytes/plaintext records are stored. Expired records are pruned on subsequent access; tab closure does not promise immediate physical deletion. Browser duplicate/restore behavior may restore a tab session. Log out on shared devices.
+- **Durability:** Prepared snapshots are fsynced before submission/installation and commit recovery is tested. This is not a promise of survival under every disk, power-loss, operating-system or malicious administrator failure.
+
+## Run validation
 
 ```sh
+python3 network/bootstrap.py
+export CRYPTOCARE_FABRIC_CONFIG="$PWD/network/.state/client.json"
 cd demo
 go test -race ./...
 go vet ./...
-go build -o bin/cryptocare-server ./cmd/cryptocare-server
-npm ci
-npx playwright install chromium
-npm test
+PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm test
+npm run test:fabric-faults
 ```
 
-For an existing compatible Chromium installation, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/path/to/chromium` for `npm test`. Backend fixtures test policy and byte validation; browser tests use actual AES-GCM/RSA-OAEP and a real Go server. Passing these checks supports the listed invariants under the stated assumptions, not universal security certification.
-
-Draft revision checks: `TestDraftRevisionRequiresFreshConsentAndKeepsHistory` covers wrong-account edits, stale proposal approval/editing, immutable proposal identities, approved/released locks, revocation, restart and audit history. Browser `workspace.mjs` exercises pending and revoked editing, fresh approval and named student responses.
-
-## Reload continuity and status metadata
-
-The browser now retains only the active account's nonextractable CryptoKey handle in an IndexedDB session record. The bearer token and random record reference are in tab sessionStorage. Passwords, exportable key bytes and decrypted records are never cached. Before rendering after reload, `/api/session` revalidates the token and its account/role against the key record. Client expiry is fixed at one hour from login; backend expiry/revocation still controls API access. Logout awaits local deletion and server revocation. Expired records are pruned on later use; tab closure does not guarantee immediate disk deletion, and browser duplicate/restore features may restore a tab session. This trades longer local key availability for reload continuity; nonextractability does not protect against same-origin code execution, extensions or host compromise.
-
-Authority can now read explicit request lifecycle status (with counsellor, awaiting student consent, approved awaiting release, released). This is an intentional metadata permission. It does not expose pending text, proposal IDs, consent envelopes or a case association before release. `TestAuthorityRequestProgressDoesNotExposePendingContent` covers that boundary and revocation rollback.
-
-`tests/workspace.mjs` replaces the old combined-page browser suites and verifies role navigation, account isolation, encrypted notes and exact consent/release, key nonextractability, cache account mismatch, tab isolation, logout deletion/revocation, expiry and restart invalidation, protected unsent navigation and responsive pages. `tests/ledger.mjs` retains the separate audit negative-state/keyboard suite.
+The fault suite stops only identity-checked processes recorded in this project's development manifest, uses its own temporary database, restores the network, and retains its ledger files. Run it separately from other network tests and live presentations. No real student data is required or appropriate.

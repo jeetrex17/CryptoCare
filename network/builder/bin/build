@@ -1,0 +1,3 @@
+#!/usr/bin/env python3
+import pathlib,shutil,sys
+shutil.copyfile(pathlib.Path(sys.argv[1])/'connection.json',pathlib.Path(sys.argv[3])/'connection.json')

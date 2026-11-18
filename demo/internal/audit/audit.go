@@ -1,4 +1,5 @@
-// Package audit implements the SIMULATED local hash-chained audit log of
+// Package audit retains the legacy local hash-chained journal for migration validation/reference tests.
+// Runtime workflow authority and commit proofs use real Fabric. Historical description:
 // the CryptoCare demo (contract v0.1: adapter = local-hash-chain, never
 // Fabric, no real endorsements or org signatures). A local process
 // administrator can rewrite both store and audit; this log detects silent

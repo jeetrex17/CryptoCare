@@ -61,7 +61,7 @@ func (s *Service) addNote(w http.ResponseWriter, r *http.Request, role string) {
 		writeErr(w, 409, "duplicate note_id")
 		return
 	case err != nil:
-		writeErr(w, 500, "internal server error")
+		writeMutationError(w, err)
 		return
 	}
 	writeJSON(w, 201, map[string]any{"event": ev})

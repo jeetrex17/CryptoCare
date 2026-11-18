@@ -22,12 +22,13 @@ import (
 )
 
 var (
-	ErrNotFound        = errors.New("store: record not found")
-	ErrConflict        = errors.New("store: record already exists")
-	ErrNoConsent       = errors.New("store: student consent not granted")
-	ErrConsentMismatch = errors.New("store: referral differs from student approved envelope")
-	ErrNoRequest       = errors.New("store: no matching consent request")
-	ErrReleased        = errors.New("store: referral already released; consent cannot be recalled")
+	ErrFabricUnavailable = errors.New("Fabric transaction not confirmed")
+	ErrNotFound          = errors.New("store: record not found")
+	ErrConflict          = errors.New("store: record already exists")
+	ErrNoConsent         = errors.New("store: student consent not granted")
+	ErrConsentMismatch   = errors.New("store: referral differs from student approved envelope")
+	ErrNoRequest         = errors.New("store: no matching consent request")
+	ErrReleased          = errors.New("store: referral already released; consent cannot be recalled")
 )
 
 // CaseRecord contains encrypted content and server-side account ownership. Envelope is the EXACT
@@ -135,9 +136,10 @@ func (f *file) clone() file {
 }
 
 type Store struct {
-	mu   sync.Mutex
-	path string
-	data file
+	mu     sync.Mutex
+	path   string
+	data   file
+	fabric *fabricAnchor
 }
 
 func Open(path string) (*Store, error) {
@@ -190,6 +192,13 @@ func (s *Store) mutate(fn func(*file) error) error {
 	if err := fn(&s.data); err != nil {
 		s.data = old
 		return err
+	}
+	if s.fabric != nil {
+		if err := s.commitFabricLocked(old); err != nil {
+			s.data = old
+			return fmt.Errorf("%w: %v", ErrFabricUnavailable, err)
+		}
+		return nil
 	}
 	if err := s.flushLocked(); err != nil {
 		s.data = old

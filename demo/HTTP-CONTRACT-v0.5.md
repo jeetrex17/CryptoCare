@@ -1,3 +1,5 @@
+> Superseded by [v0.6 — real Fabric-backed runtime](HTTP-CONTRACT-v0.6.md). Retained as historical API/design context.
+
 # CryptoCare HTTP contract v0.5
 
 This is the current local executable contract. v0.1–v0.4 documents are history. Published synthetic credentials, provisioning-server knowledge of keys, and a local hash chain remain demo limits. Bind only to loopback and use fictional data.
