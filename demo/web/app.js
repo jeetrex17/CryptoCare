@@ -32,7 +32,7 @@ async function loadAccountKeys(password) {
 }
 
 
-let role='', account='', selectedCaseID='', token='', state={}, keys, currentCase,sessionTimer,rendering=false,allowPageLeave=false,pendingNavigation,route='',profile;
+let caseSearch='', role='', account='', selectedCaseID='', token='', state={}, keys, currentCase,sessionTimer,rendering=false,allowPageLeave=false,pendingNavigation,route='',profile;
 const formSnapshots=new WeakMap();
 const personas={counsellor:['✧','Counsellor','Assigned care provider','Assigned case'],student:['◉','Student','Case participant','Your case'],authority:['▣','Authority','Academic support office','Support referrals'],oversight:['⌘','Oversight','Audit reviewer','Local audit'],'case-admin':['▤','Case admin','Ciphertext storage operator','Encrypted storage']};
 const $=id=>document.getElementById(id);
@@ -65,7 +65,7 @@ async function start(){
  window.addEventListener('beforeunload',e=>{if(token&&!allowPageLeave&&hasUnsavedChanges()){e.preventDefault();e.returnValue='';}});
   // Retire the previous all-persona browser vault. It is never read or imported.
   indexedDB.deleteDatabase('cryptocare-synthetic-demo-v1');
-  document.querySelector('.brand').onclick=e=>{if(token){e.preventDefault();navigate(()=>render());}};
+  document.querySelector('.brand').onclick=e=>{if(token){e.preventDefault();go(defaultRoute());}};
   document.addEventListener('click',e=>{const link=e.target.closest('a[data-route]');if(link&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){e.preventDefault();go(link.dataset.route);}});
   window.addEventListener('popstate',()=>{if(!token)return;const next=location.hash.slice(1);history.replaceState(null,'','#'+route);navigate(async()=>{route=validRoute(next);history.replaceState(null,'','#'+route);await render();focusPage();});});
   document.body.dataset.mode='loading';$('page-title').textContent='Opening your workspace…';
@@ -73,7 +73,7 @@ async function start(){
   showLogin();
 }
 function showLogin(username=''){
- clearSession().catch(()=>{});route='';profile=undefined;
+ clearSession().catch(()=>{});route='';profile=undefined;caseSearch='';
  document.body.dataset.mode='login';allowPageLeave=false;pendingNavigation=undefined;if($('discard-dialog').open)$('discard-dialog').close();$('notice').hidden=true;
   clearTimeout(sessionTimer);
   token='';role='';account='';selectedCaseID='';keys=undefined;currentCase=undefined;state={};
@@ -109,37 +109,52 @@ function activate(session,expires){
  $('identity-name').textContent=profile.name+(profile.student_number?' · '+profile.student_number:'');$('identity-description').textContent=personas[role][1];$('avatar').textContent=profile.name.split(' ').map(x=>x[0]).slice(0,2).join('');
  clearTimeout(sessionTimer);sessionTimer=setTimeout(()=>{if(token){api('logout',{}).catch(()=>{});showLogin();tell('Session ended. Sign in again.');}},Math.max(0,expires-Date.now()));
 }
+const navDescriptions={'/cases':'Your assigned students','/my-case':'Your care summary','/my-notes':'Notes from your meetings','/sharing':'Review what may be shared','/referrals':'Released support referrals','/audit':'Check record integrity','/audit/events':'Browse committed activity','/storage':'Record counts and access','/storage/records':'Inspect stored ciphertext'};
+const navSymbols={'/cases':'▦','/my-case':'▤','/my-notes':'≡','/sharing':'↗','/referrals':'▥','/audit':'✓','/audit/events':'≡','/storage':'▦','/storage/records':'▤'};
 function navigation(){
- $('roles').innerHTML=`<p class="nav-caption">${escape(personas[role][1])} workspace</p><div class="page-links">${navItems[role].map(([path,label])=>link(path,label,'role-button'+(route===path||path==='/cases'&&route.startsWith('/case/')?' active':''))).join('')}</div><div class="account-actions" role="group" aria-label="Workspace actions"><a class="role-button" href="/verify.html" target="_blank" rel="noopener" aria-label="Verify audit (opens in a new tab)">Verify</a><button class="role-button" id="logout-btn">Log out</button></div>`;
+ $('roles').innerHTML=`<p class="nav-caption">${escape(personas[role][1])} workspace</p><div class="page-links">${navItems[role].map(([path,label])=>`<a class="role-button${route===path||path==='/cases'&&route.startsWith('/case/')?' active':''}" aria-label="${escape(label)}" data-route="${path}" href="#${path}"><span class="nav-symbol" aria-hidden="true">${navSymbols[path]}</span><span><strong>${label}</strong><small>${navDescriptions[path]}</small></span></a>`).join('')}</div><div class="account-actions" role="group" aria-label="Workspace actions"><a class="role-button" href="/verify.html" target="_blank" rel="noopener" aria-label="Verify audit (opens in a new tab)"><span aria-hidden="true">✓</span><span class="verify-label">Verify<span class="verify-long"> ledger</span></span><span aria-hidden="true">↗</span></a><button class="role-button" id="logout-btn"><span aria-hidden="true">↪</span>Log out</button></div>`;
  document.querySelectorAll('.page-links .active').forEach(el=>el.setAttribute('aria-current','page'));
  $('logout-btn').onclick=()=>navigate(async()=>{try{await api('logout',{});await clearSession();allowPageLeave=true;location.replace('/');}catch{showError(new Error('Logout could not be confirmed. Retry before leaving this device.'));}});
 }
+function breadcrumbs(){
+ const parts=route.split('/'),items=[];
+ if(role==='counsellor'&&route!=='/cases')items.push(link('/cases','All students','breadcrumb-link'));
+ else if(role==='authority'&&parts[1]==='responses')items.push(link('/referrals','All referrals','breadcrumb-link'));
+ else items.push(`<span>${escape(personas[role][1])} workspace</span>`);
+ if(parts[1]==='case'&&state.has_case){const c=state.cases.find(c=>c.case_id===selectedCaseID);if(c)items.push(`<span>${escape(c.student_name)}</span>`);}
+ items.push(`<span aria-current="page">${escape($('page-title').textContent)}</span>`);
+ document.querySelector('.breadcrumb').innerHTML=`<ol>${items.map(x=>`<li>${x}</li>`).join('')}</ol>`;
+}
+
 async function go(path){return navigate(async()=>{route=validRoute(path);history.pushState(null,'','#'+route);await render();focusPage();});}
 async function render(){
- if(rendering)return;rendering=true;$('workspace').inert=true;try{
+ if(rendering)return;rendering=true;$('workspace').inert=true;$('workspace').setAttribute('aria-busy','true');try{
   route=validRoute(route||location.hash.slice(1));const parts=route.split('/');
   if(parts[1]==='case'||parts[1]==='responses')selectedCaseID=parts[2];else if(route==='/cases/new')selectedCaseID='new';else selectedCaseID='';
   state=await api('state');if(role==='student'&&state.cases.length){selectedCaseID=state.cases[0].case_id;state=await api('state');}
-  navigation();$('workspace').replaceChildren();$('page-subtitle').textContent='';
+  navigation();$('workspace').replaceChildren();$('page-subtitle').textContent=({'/cases/new':'Choose one of your assigned students and add a private case summary.','/my-case':'Your care summary, shared only with you and your counsellor.','/my-notes':'Read the notes your counsellor has added after each meeting.','/sharing':'Review a referral and decide whether it can be shared.','/audit':'Confirm that encrypted records match their committed history.','/audit/events':'Browse the verified activity recorded on Fabric.','/storage':'An overview of encrypted records and their access boundaries.','/storage/records':'Inspect encrypted storage. This account cannot read case content.'})[route]||'';
   const titles={'/cases':'Students & cases','/cases/new':'Create a case','/referrals':'Anonymous referrals','/my-case':'My case','/my-notes':'Meeting notes','/sharing':'Sharing requests','/audit':'Integrity check','/audit/events':'Event history','/storage':'Storage overview','/storage/records':'Encrypted records'};
   $('page-title').textContent=titles[route]|| (parts[1]==='responses'?'Released response':parts[3]==='notes'?'Meeting notes':parts[3]==='sharing'?'Sharing request':'Case overview');
   if(role==='counsellor'){
    if(route==='/cases')await caseDirectory();else if(route==='/cases/new')await counsellor();
    else if(!state.has_case)$('workspace').innerHTML=card('Case unavailable','',empty('This case is unavailable','Choose a student assigned to you from Students & cases.'));
-   else {await counsellor();const context=state.cases.find(c=>c.case_id===selectedCaseID);const toolbar=document.createElement('div');toolbar.className='case-context';toolbar.innerHTML=`${link('/cases','← All students','back-link')}<strong>${escape(context.student_name)} <span>${escape(context.student_number)}</span></strong><nav class="section-nav" aria-label="Case sections">${['overview','notes','sharing'].map(v=>link('/case/'+selectedCaseID+'/'+v,v==='overview'?'Overview':v==='notes'?'Meeting notes':'Sharing',parts[3]===v?'section-link active':'section-link')).join('')}</nav>`;$('workspace').prepend(toolbar);}
+   else {await counsellor();const context=state.cases.find(c=>c.case_id===selectedCaseID);const toolbar=document.createElement('div');toolbar.className='case-context';toolbar.innerHTML=`<strong>${escape(context.student_name)} <span>${escape(context.student_number)}</span></strong><nav class="section-nav" aria-label="Case sections">${['overview','notes','sharing'].map(v=>{const title=v==='overview'?'Overview':v==='notes'?'Meeting notes':'Sharing',hint=v==='overview'?'Summary & background':v==='notes'?'Dated meeting records':'Consent & referrals';return `<a href="#/case/${selectedCaseID}/${v}" data-route="/case/${selectedCaseID}/${v}" class="section-link ${parts[3]===v?'active':''}" aria-label="${title}"><strong>${title}</strong><small>${hint}</small></a>`;}).join('')}</nav>`;$('workspace').prepend(toolbar);}
   }
   if(role==='student')await student();
   if(role==='authority'){if(route==='/referrals')await requestDirectory();else await authority();}
   if(role==='oversight'){await auditView();if(route==='/audit')$('workspace').querySelector('.card')?.remove();else $('workspace').querySelector('.audit-integrity')?.remove();}
   if(role==='case-admin'){await storageView();if(route==='/storage')$('workspace').querySelector('details')?.remove();else $('workspace').querySelector('.storage-counts')?.remove();}
-  document.querySelectorAll('.section-nav .active').forEach(el=>el.setAttribute('aria-current','page'));snapshotForms();document.title=$('page-title').textContent+' | CryptoCare';
- }finally{rendering=false;$('workspace').inert=false;}
+  breadcrumbs();document.querySelectorAll('.section-nav .active').forEach(el=>el.setAttribute('aria-current','page'));snapshotForms();document.title=$('page-title').textContent+' | CryptoCare';
+ }finally{rendering=false;$('workspace').inert=false;$('workspace').setAttribute('aria-busy','false');}
 }
 function empty(title,text){return `<div class="empty-state"><h3>${title}</h3><p>${text}</p></div>`;}
 async function caseDirectory(){
- const {students:eligible}=await api('students');$('page-subtitle').textContent='Open a student’s case, add meeting notes or manage sharing.';
- $('workspace').innerHTML=`<div class="page-actions">${link('/cases/new','+ New case','button')}</div>${card('Assigned cases',String(state.cases.length),state.cases.length?'<div class="task-list">'+state.cases.map(c=>`<div class="task-row"><div><strong>${link('/case/'+c.case_id+'/overview',escape(c.student_name),'record-link')}</strong><p>${escape(c.student_number)}</p></div>${link('/case/'+c.case_id+'/overview','Open case')}</div>`).join('')+'</div>':empty('No cases yet','Create a case for one of your assigned students.'))}${eligible.length?`<p class="mini-note">${eligible.length} assigned student${eligible.length===1?'':'s'} eligible for a new case.</p>`:''}`;
+ const {students:eligible}=await api('students');$('page-subtitle').textContent='Find a student, open their case, then choose meeting notes or sharing.';
+ $('workspace').innerHTML=card('Your assigned students',`${state.cases.length} ${state.cases.length===1?'case':'cases'}`,`<div class="directory-tools"><div class="search-field"><label for="case-search">Find a student</label><input type="search" id="case-search" autocomplete="off" placeholder="Search by name or student ID" value="${escape(caseSearch)}" aria-controls="case-results"></div>${link('/cases/new','+ New case','button')}</div><p id="search-count" class="result-count" role="status"></p><div id="case-results" class="task-list"></div>`)+(eligible.length?`<p class="mini-note">${eligible.length} assigned student${eligible.length===1?'':'s'} ${eligible.length===1?'does':'do'} not have a case yet. Choose <strong>+ New case</strong> to get started.</p>`:'');
+ const draw=()=>{const query=$('case-search').value.trim().toLowerCase();caseSearch=$('case-search').value;const found=state.cases.filter(c=>[c.student_name,c.student_number].some(x=>x.toLowerCase().includes(query)));$('search-count').textContent=`${found.length} of ${state.cases.length} cases`;$('case-results').innerHTML=found.length?found.map(c=>`<div class="task-row"><div class="student-row"><span class="student-avatar" aria-hidden="true">${escape(c.student_name.split(' ').map(n=>n[0]).slice(0,2).join(''))}</span><div><strong>${link('/case/'+c.case_id+'/overview',escape(c.student_name),'record-link')}</strong><p>${escape(c.student_number)}</p></div></div>${link('/case/'+c.case_id+'/overview','Open case')}</div>`).join(''):query?empty('No matching students','Try another name or student ID.')+`<button class="text-button" id="clear-search" type="button">Clear search</button>`:empty('No cases yet','Create a case for one of your assigned students.');if($('clear-search'))$('clear-search').onclick=()=>{$('case-search').value='';draw();$('case-search').focus();};};
+ $('case-search').oninput=draw;draw();
 }
+
 async function requestDirectory(){
  $('page-subtitle').textContent='Only student-approved referrals released by a counsellor appear here.';
  $('workspace').innerHTML=card('Released referrals',String(state.cases.length),state.cases.length?'<div class="task-list">'+state.cases.map(c=>`<div class="task-row"><div><strong>Confidential support referral</strong><p class="case-id">Reference · ${escape(c.case_id)}</p></div>${link('/responses/'+c.case_id,'Read referral')}</div>`).join('')+'</div>':empty('No referrals yet','A counsellor can prepare a referral, obtain the student’s consent and release it here. Student identities, pending drafts and case notes are not available to this office.'));
@@ -149,7 +164,7 @@ function validateAnonymousReferral(text){
  const names=state.cases.flatMap(c=>(c.student_name||'').split(/\s+/)).filter(n=>n.length>2);
  if(/stu[- ]?\d+/i.test(text)||/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(text)||/(?:\+?\d[\d ()-]{7,}\d)/.test(text)||names.some(n=>new RegExp('\\b'+n.toLowerCase()+'\\b','i').test(value)))throw new Error('Remove the student’s name, student ID and contact details. Describe only the support need.');
 }
-const aside=(title,body,items)=>`<details class="context-note"><summary>${title}</summary><p>${body}</p><ul>${items.map(([yes,text])=>`<li>${text}</li>`).join('')}</ul></details>`;
+const aside=(title,body,items)=>`<aside class="context-note"><h3>${title}</h3><p>${body}</p><ul>${items.map(([yes,text])=>`<li>${text}</li>`).join('')}</ul></aside>`;
 const card=(title,tag,body)=>`<article class="card"><div class="card-head"><h2>${title}</h2>${tag?`<span class="tag">${tag}</span>`:""}</div><div class="card-body">${body}</div></article>`;
 function caseContent(record){return `<div class="record-label">Student</div><p class="record-value">${escape(record.name)}</p><div class="record-label">Student ID</div><p class="record-value">${escape(record.student_id)}</p><div class="record-label">Initial case summary</div><p class="record-value">${escape(record.note)}</p>`;}
 async function counsellor(){
@@ -164,7 +179,7 @@ async function counsellor(){
   const record=await api('case');currentCase=await open(record.envelope,account,keys);
   const section=route.split('/')[3];
   if(section==='notes'){await notesView(record.case_id,true);return;}
-  if(section==='overview'){$('workspace').innerHTML=card('Confidential case','PRIVATE',caseContent(currentCase)+`<p class="case-id">Record reference · ${escape(record.case_id)}</p>`);return;}
+  if(section==='overview'){$('workspace').innerHTML=card('Confidential case','PRIVATE',caseContent(currentCase)+`<div class="next-actions"><h3>What would you like to do?</h3>${link('/case/'+record.case_id+'/notes','Add a meeting note')}${link('/case/'+record.case_id+'/sharing','Manage referral')}</div><details class="record-reference"><summary>Record reference</summary><p class="case-id">${escape(record.case_id)}</p></details>`);return;}
 
   const context=await loadProposal();const {proposal,draft}=context;
   const consent=state.consent?.granted===true;let approvedEnvelope;
@@ -194,7 +209,7 @@ async function student(){
   const record=await api('case');
   if(route==='/my-notes'){await notesView(record.case_id,false);return;}
   const plain=await open(record.envelope,account,keys);
-  if(route==='/my-case'){$('workspace').innerHTML=contact+card('Your confidential case','PRIVATE',caseContent(plain)+`<p class="case-id">Record reference · ${escape(record.case_id)}</p>`);return;}
+  if(route==='/my-case'){$('workspace').innerHTML=contact+card('Your confidential case','PRIVATE',caseContent(plain)+`<div class="next-actions"><h3>Continue your care</h3>${link('/my-notes','Read meeting notes')}${link('/sharing','Review sharing requests')}</div><details class="record-reference"><summary>Record reference</summary><p class="case-id">${escape(record.case_id)}</p></details>`);return;}
   const {proposal,draft}=await loadProposal();const granted=state.consent?.granted===true;
   const legacyNotice=proposal?.legacy_identity_request&&!state.has_referral?'<p class="status-banner">This earlier draft came from an identity-based Authority request. Revoke any pending approval and ask your counsellor to reissue it without identifying details. It cannot be newly approved or released.</p>':'';
   const consent=state.has_referral?'<div class="alert">Your approved referral has been released. Already disclosed information cannot be recalled.</div>':!proposal?'<div class="empty-state"><h3>No consent request</h3><p>Your counsellor has not asked to share anything. Your case remains private, and there is nothing to approve.</p></div>':`<p class="helper">Your counsellor proposes sharing the anonymous referral below with Authority. Your name, student ID, contact details, full case and meeting notes are not included automatically. Review the exact text for identifying details before deciding.</p><section class="response-box" aria-label="Response for your approval"><div class="record-label">Exact referral you are being asked to approve</div><p class="record-value consent-preview">${escape(draft.request)}</p></section><div class="action-row"><button class="button ${granted?'secondary':''}" id="consent-btn" ${proposal.legacy_identity_request&&!granted?'disabled':''}>${granted?'Revoke consent before referral release':proposal.legacy_identity_request?'Ask counsellor to reissue this draft':'Approve this referral'}</button></div><p class="mini-note">${granted?'Approved, awaiting release. You can still revoke.':'Approval is optional. Nothing is shared unless you approve and your counsellor releases it.'}</p>`;
@@ -220,7 +235,7 @@ async function notesView(caseID,canWrite){
 async function authority(){
  if(!state.has_referral){$('workspace').innerHTML=card('Referral unavailable','',empty('No released referral','Only approved referrals released by a counsellor are available.'));return;}
  const record=await api('referral'),plain=await open(record.envelope,account,keys);
- $('workspace').innerHTML=link('/referrals','← All referrals','back-link')+card('Released support referral','RELEASED',`<p class="case-id">Reference · ${escape(record.case_id)}</p><section class="response-box" aria-label="Approved response"><div class="record-label">Student-approved referral</div><p id="released-response" class="record-value">${escape(plain.request)}</p></section><p class="mini-note">Follow up through the counsellor using this reference. Student identity metadata, confidential case and meeting notes are not provided.</p>`);
+ $('workspace').innerHTML=card('Released support referral','RELEASED',`<p class="case-id">Reference · ${escape(record.case_id)}</p><section class="response-box" aria-label="Approved response"><div class="record-label">Student-approved referral</div><p id="released-response" class="record-value">${escape(plain.request)}</p></section><p class="mini-note">Follow up through the counsellor using this reference. Student identity metadata, confidential case and meeting notes are not provided.</p>`);
 }
 
 async function auditView(){
