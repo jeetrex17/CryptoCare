@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "description": "Browser tests for the synthetic CryptoCare demo",
   "scripts": {
-    "test": "node tests/workspace.mjs && node tests/ledger.mjs"
+    "test": "node tests/workspace.mjs && node tests/ledger.mjs",
+    "test:fabric-faults": "node tests/fabric-faults.mjs"
   },
   "keywords": [],
   "author": "",

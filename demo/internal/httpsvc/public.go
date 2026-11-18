@@ -51,6 +51,10 @@ func (s *Service) publicChain(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 405, "GET only")
 		return
 	}
+	if s.st.FabricEnabled() {
+		s.fabricPublic(w, r)
+		return
+	}
 	events, checks, valid := s.integrity()
 	pubEvents := []publicEvent{}
 	pubChecks := []publicCheck{}

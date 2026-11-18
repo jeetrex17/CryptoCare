@@ -163,7 +163,7 @@ func requestStoreError(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrConflict), errors.Is(err, store.ErrReleased):
 		writeErr(w, 409, "draft is approved, released, duplicated or out of date; reload before editing")
 	default:
-		writeErr(w, 500, "internal server error")
+		writeMutationError(w, err)
 	}
 }
 

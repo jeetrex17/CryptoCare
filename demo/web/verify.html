@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CryptoCare | Verify local chain</title><link rel="stylesheet" href="/style.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CryptoCare | Verify Fabric ledger</title><link rel="stylesheet" href="/style.css"></head>
 <body class="verify-page"><main>
 <header><a href="/">CryptoCare</a><a href="/">Back to workspaces</a></header>
-<section class="intro"><div><p class="ledger-kicker">LOCAL AUDIT EXPLORER</p><h1>Verify local chain</h1><p class="ledger-intro">Linked audit events, without private records.</p></div><span class="ledger-label">Read-only · Loopback demo</span></section>
+<section class="intro"><div><p class="ledger-kicker">FABRIC AUDIT EXPLORER</p><h1>Verify Fabric ledger</h1><p class="ledger-intro">Committed Fabric transactions, without private records.</p></div><span class="ledger-label">Read-only · Loopback demo</span></section>
 <p class="ledger-scope">This role-neutral view shows the demo's event types, counts and append times. It does not identify your signed-in role or grant access to a workspace.</p>
 <section class="ledger-panel" aria-labelledby="chain-title">
-<div class="ledger-heading"><div><h2 id="chain-title">Audit chain</h2><p>Server-reported local checks, not independent proof.</p></div><button class="button" id="refresh" type="button" aria-controls="verification">Recheck local chain</button></div>
+<div class="ledger-heading"><div><h2 id="chain-title">Fabric ledger</h2><p>Three organization peers; committed validity and endorsement checks.</p></div><button class="button" id="refresh" type="button" aria-controls="verification">Recheck Fabric ledger</button></div>
 <div id="verification" aria-live="polite" aria-busy="true"><p class="helper">Checking current records...</p></div>
 </section>
 <section class="ledger-panel ledger-keys" aria-labelledby="keys-title"><div class="ledger-heading"><div><h2 id="keys-title">Encryption &amp; access</h2><p>Static demo policy, not the current viewer's permissions.</p></div></div>
@@ -19,5 +19,5 @@
 <div><dt>Case admin</dt><dd>Ciphertext storage inspection. No content decryption key.</dd></div>
 </dl><p class="ledger-explainer">Case and note keys are wrapped for Student + Counsellor; referral keys for Authority + Counsellor. This page displays no keys, case/note IDs, actors or record content.</p>
 </section>
-<section class="ledger-panel ledger-limits" aria-labelledby="limits-title"><h2 id="limits-title">What these checks mean</h2><p>Local hash chain, not Fabric, consensus or external anchoring. The server checks event hashes, links and current stored-record coverage. The browser displays those results; redacted data is not enough to independently recompute the full event hashes.</p><p>A local administrator can rewrite both records and audit history. Published synthetic credentials and server-provisioned keys mean this is not zero knowledge or production security. Use fictional data only.</p><p class="ledger-small">Event times show when entries were appended, not encrypted meeting dates. Activity metadata is available without login on loopback only. Separate workspace logins and their permissions are unchanged.</p></section>
+<section class="ledger-panel ledger-limits" aria-labelledby="limits-title"><h2 id="limits-title">What these checks mean</h2><p>The server compares committed state across three Fabric organization peers, verifies transaction validity and endorsement signatures, and checks encrypted-record commitments. The browser displays the returned commit proofs. This development network uses one Raft orderer and runs on a single host.</p><p>The local operator controls all development organizations and published fixture credentials. This is not independent institutional governance, zero knowledge or production key custody. Use fictional data only.</p><p class="ledger-small">Event times show when entries were appended, not encrypted meeting dates. Activity metadata is available without login on loopback only. Separate workspace logins and their permissions are unchanged.</p></section>
 </main><script type="module" src="/verify.js"></script></body></html>

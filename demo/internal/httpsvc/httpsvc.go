@@ -117,6 +117,12 @@ func (s *Service) auth(next func(http.ResponseWriter, *http.Request, string)) ht
 			writeErr(w, 401, "invalid token")
 			return
 		}
+		if r.URL.Path != "/api/logout" && r.URL.Path != "/api/session" && !strings.HasPrefix(r.URL.Path, "/api/keys/") {
+			if err := s.st.CheckLedger(); err != nil {
+				writeErr(w, 503, "Fabric verification unavailable; no local fallback is permitted")
+				return
+			}
+		}
 		next(w, withAccount(r, id), role)
 	}
 }
@@ -226,7 +232,7 @@ func (s *Service) caseHandler(w http.ResponseWriter, r *http.Request, role strin
 			return
 		}
 		if err != nil {
-			writeErr(w, 500, "internal server error")
+			writeMutationError(w, err)
 			return
 		}
 		writeJSON(w, 201, map[string]any{"event": ev})
@@ -297,7 +303,7 @@ func (s *Service) consent(w http.ResponseWriter, r *http.Request, role string) {
 		writeErr(w, 409, "referral already released: an already delivered or decrypted referral cannot be recalled")
 		return
 	case err != nil:
-		writeErr(w, 500, "internal server error")
+		writeMutationError(w, err)
 		return
 	}
 	writeJSON(w, 200, map[string]any{
@@ -358,7 +364,7 @@ func (s *Service) referral(w http.ResponseWriter, r *http.Request, role string) 
 			writeErr(w, 409, "a referral already exists for this case")
 			return
 		case err != nil:
-			writeErr(w, 500, "internal server error")
+			writeMutationError(w, err)
 			return
 		}
 		writeJSON(w, 201, map[string]any{"event": ev})
@@ -397,6 +403,10 @@ func (s *Service) auditHandler(w http.ResponseWriter, r *http.Request, role stri
 	}
 	if role != "counsellor" && role != "oversight" {
 		writeErr(w, 403, "only counsellor or oversight reads the audit log")
+		return
+	}
+	if s.st.FabricEnabled() {
+		s.fabricAudit(w, r, role)
 		return
 	}
 	events, checks, valid := s.integrity()

@@ -1,173 +1,106 @@
-# How Hyperledger Fabric Is Used in CryptoCare
+# Hyperledger Fabric in CryptoCare
 
-> Target architecture / design notes. The current local executable is defined by [HTTP contract v0.5](demo/HTTP-CONTRACT-v0.5.md) and [threat validation](SECURITY.md). The current executable uses identified student-specific Authority requests and protects counselling content. Anonymous-referral claims below describe the historical/alternative design. Fabric, institutional authentication, and independent key custody are not implemented by the demo.
+The runnable application now uses **real Hyperledger Fabric 2.5.16** for workflow state and audit commitments. The web service refuses to start without its Fabric configuration. There is no runtime JSON-ledger fallback.
 
-> **Short version:** Fabric is CryptoCare's shared audit and integrity layer. It does not store counselling notes, identity mappings, or referral text.
+The local setup runs the official Fabric binaries directly, without Docker or root privileges. It is a development network, not a production institutional deployment.
 
-## 1. Where Fabric sits in CryptoCare
+## Actual network
 
-CryptoCare has two different jobs:
-
-1. Keep sensitive counselling information private.
-2. Keep important actions verifiable across more than one college organisation.
-
-The encrypted case database handles the first job. Hyperledger Fabric handles the second.
-
-```mermaid
-flowchart LR
-    S[Student / counsellor devices] --> APP[CryptoCare application]
-    APP -->|encrypted notes, identity mapping,<br/>encrypted referral| DB[(Off-chain case database)]
-    APP -->|event, case ID, ciphertext hash,<br/>timestamp, signatures| F[Hyperledger Fabric]
-    F --> AUDIT[Shared audit history]
-```
-
-Fabric receives a proof that encrypted data exists and has not changed. It does not receive the readable counselling content.
-
-## 2. What is Hyperledger Fabric here?
-
-Hyperledger Fabric is a **private blockchain for known organisations**. It is not Bitcoin and it does not need cryptocurrency or mining.
-
-In CryptoCare, Fabric gives three organisations a shared, tamper-evident record of actions such as creating a case, changing encrypted data, creating a referral, or requesting an exceptional action.
-
-```mermaid
-flowchart TB
-    subgraph FN[CryptoCare Fabric network]
-        AUTH[Auth organisation peer<br/>confirms institutional identity]
-        COUN[Counselling organisation peer<br/>records case events]
-        OVER[Oversight organisation peer<br/>independent audit role]
-        ORD[Orderer<br/>puts valid transactions in order]
-    end
-
-    AUTH --- ORD
-    COUN --- ORD
-    OVER --- ORD
-```
-
-Each peer holds the same approved audit history. This makes it harder for one office to silently rewrite its own logs.
-
-## 3. What goes into Fabric, and what stays out?
-
-| Goes into Fabric | Never goes into Fabric |
-|---|---|
-| Random case ID, such as `case_X91` | Student name, student ID, email, phone number |
-| Event name: `CASE_CREATED`, `CASE_REFERRED` | Counselling note or referral text |
-| Timestamp, version, pseudonymous actor role | Password, private key, raw case key |
-| SHA-256 hash of encrypted ciphertext | Encrypted identity mapping and encrypted referral |
-| Organisation signatures and validation result | Any plaintext content |
-
-The actual records live in an encrypted off-chain case database. If anyone modifies a stored ciphertext, its SHA-256 hash will no longer match the hash recorded on Fabric.
-
-```mermaid
-flowchart LR
-    NOTE[Encrypted case record] --> DB[(Off-chain database)]
-    DB -->|SHA-256 hash| TX[Fabric transaction]
-    TX --> BLOCK[Fabric block]
-    ATTACK[Modified ciphertext] --> CHECK{Hash matches Fabric?}
-    BLOCK --> CHECK
-    CHECK -->|No| ALERT[Tampering detected]
-```
-
-## 4. When does CryptoCare use Fabric?
-
-Fabric is called when an action must be auditable or independently approved.
-
-| Situation | What the app stores off-chain | What Fabric records |
+| Component | Local endpoint | Responsibility |
 |---|---|---|
-| Counsellor opens a case | Encrypted first case version | `CASE_CREATED`, random case ID, ciphertext hash |
-| Counsellor updates a note | New encrypted case version | `CASE_UPDATED`, new hash, version, timestamp |
-| Counsellor creates a referral | Encrypted anonymous referral | `CASE_REFERRED`, referral hash, case ID |
-| Authority responds | Encrypted response/decision, if stored | Response event and hash |
-| Exceptional action requested | Encrypted request details, if stored | `EMERGENCY_ACCESS_REQUESTED`, approvals, audit result |
+| CareMSP peer | TLS `127.0.0.1:7051` | Counselling/student workflow endorsement and ledger |
+| AdministrationMSP peer | TLS `127.0.0.1:8051` | Administrative organization ledger |
+| OversightMSP peer | TLS `127.0.0.1:9051` | Required oversight endorsement and ledger |
+| Raft orderer | TLS `127.0.0.1:7050` | Ordering and channel blocks |
+| Orderer admin | mutual TLS `127.0.0.1:7053` | Channel participation |
+| External chaincode services | loopback `9991`, `9992`, `9993` | One process per organization |
 
-```mermaid
-sequenceDiagram
-    participant C as Counsellor device
-    participant DB as Encrypted case DB
-    participant F as Fabric peers
-    participant A as Authority
+Channel: `cryptocare`. Chaincode: `cryptocare`, lifecycle version `1.0`, sequence `1`. The committed endorsement policy is **AND(CareMSP.peer, OversightMSP.peer)**. All three organizations approve the chaincode definition. Each peer has a separate ledger directory and external chaincode process.
 
-    C->>DB: Store encrypted anonymous referral
-    C->>F: Submit CASE_REFERRED + referral hash
-    F-->>C: Commit valid audit event
-    C->>A: Send referral key copy and encrypted referral
-    A->>A: Decrypt anonymous referral only
-```
+The external chaincode connection is unencrypted **only on loopback** in this simple development setup. Client-to-peer and orderer connections use TLS. Deployment scripts and generated identity material stay local. All organizations share one machine/operator; their organizational independence is simulated operationally, even though their Fabric processes, certificates, endorsements and blocks are real.
 
-The Authority receives the referral because the counsellor referred the case. It does not gain access to the full case or identity mapping.
-
-## 5. How Fabric accepts an action
-
-Fabric follows **execute → order → validate**.
+## Data placement
 
 ```mermaid
 flowchart LR
-    P[1. Client proposes an action] --> E[2. Selected peers execute rule checks<br/>and sign the result]
-    E --> O[3. Orderer places transaction<br/>in the next block]
-    O --> V[4. Every peer validates<br/>signatures and policy]
-    V -->|Valid| C[Commit audit event]
-    V -->|Invalid| X[Keep invalid attempt in history<br/>but do not change state]
+  Browser[Browser WebCrypto] --> API[Go API / Fabric Gateway]
+  API --> Cache[(Off-chain encrypted snapshot)]
+  API --> Care[Care peer]
+  API --> Over[Oversight peer]
+  Care --> Orderer[Raft orderer]
+  Over --> Orderer
+  Orderer --> Care
+  Orderer --> Admin[Administration peer]
+  Orderer --> Over
 ```
 
-This matters because the application cannot simply pretend it received approval. Every peer checks the signatures and policy before accepting the event.
+Fabric stores random record IDs, opaque account references, ownership/assignment commitments, encrypted-content hashes, proposal identities, current approvals, released-content hashes, snapshot commitments and transaction history. **Normal application transactions never send student names/numbers, purpose text, case/meeting/response content, passwords or encryption keys to Fabric.**
 
-## 6. Independent approval
+The existing encrypted JSON snapshot and its paired RSA fixture vault stay off-chain. The API compares the snapshot's canonical commitment and its individual record/ownership projection with committed state on all three peers before serving protected data. Editing the JSON file cannot grant consent or change ownership.
 
-Some sensitive actions should not be accepted with one office's signature alone.
+## Independently enforced policy
 
-For the MVP, the system design proposes a two-of-three organisation rule for important audit events:
+`demo/internal/fabriccontract` is deployed chaincode. It derives the application actor from the transaction's verified X.509 MSP identity, not a role field supplied in a command. `demo/internal/fabricmodel` implements its deterministic state transitions:
 
-```text
-OutOf(2, AuthMSP, CounsellingMSP, OversightMSP)
+- A counsellor creates cases and notes only for their assigned students.
+- Authority creates a request for a known student and the matching counsellor.
+- A draft must answer a request for that exact student.
+- Only the owning student's Fabric identity can approve/revoke the current proposal.
+- A pending/revoked draft may be revised with a fresh proposal ID and the current replacement ID. Approval blocks edits; release blocks further revocation/revision.
+- A counsellor releases only the exact current approved encrypted-content hash.
+- Expected ledger versions and Fabric MVCC prevent stale/concurrent state updates from both committing.
+
+Published demo logins map to fixed development Fabric identities. The API holds their signing keys in a **custodial fixture wallet**. This is not student-held blockchain signing, real college identity provisioning, HSM custody or a nonrepudiation claim. A host operator can impersonate fixture users. College account activation and personal identity custody remain separate work.
+
+## Commit and recovery
+
+1. Validate the request and compute its authorized transition.
+2. Write a mode-0600 prepared encrypted snapshot beside the current database.
+3. Submit a real Gateway transaction and wait for valid commit.
+4. Compare the resulting state across all three organization peers.
+5. Install the prepared snapshot only if its complete projection matches the committed state.
+
+A lost response does not mean success or failure is assumed. An unresolved preparation remains available for reconciliation. After restart, committed preparations roll forward; uncommitted ones cannot replace the current snapshot. A peer/endorsement/ordering failure never becomes a local-only success. Confirmed old reads can remain available during an orderer outage; unconfirmed writes fail.
+
+## Existing data
+
+Use the existing database **and matching vault**, with an explicit one-time `--migrate-to-fabric`. Migration first checks the legacy journal's local self-consistency. It then commits a **migration checkpoint** of current commitments. Earlier local history is retained off-chain and is **not represented as historically endorsed Fabric transactions**. Existing ciphertext and decryption keys are preserved.
+
+Keep the Fabric ledgers and identity material in `network/.state/` together with the off-chain database/vault. Losing/resetting the Fabric network is not a normal restart and cannot be silently replaced with an empty ledger.
+
+## Run and verify
+
+From the repository:
+
+```sh
+python3 network/bootstrap.py
+cd demo
+python3 run.py --db /path/to/existing/db.json --migrate-to-fabric
 ```
 
-```mermaid
-flowchart TB
-    R[Request to record a sensitive action] --> A[Auth organisation endorsement]
-    R --> C[Counselling organisation endorsement]
-    R --> O[Oversight organisation endorsement]
-    A --> V{At least 2 valid endorsements?}
-    C --> V
-    O --> V
-    V -->|Yes| OK[Fabric commits the event]
-    V -->|No| NO[Fabric marks it invalid]
+For subsequent runs omit `--migrate-to-fabric`. A new isolated dataset can use `python3 run.py --fresh`. Fresh creates a new database namespace; it does not delete older files or reset the network.
+
+```sh
+python3 network/manage.py status
+python3 network/manage.py down   # stops only this network; retains ledgers/keys
+python3 network/bootstrap.py     # resumes the same network
 ```
 
-This does not automatically reveal any data. It only decides whether the audit event is accepted.
+The audit and Verify pages read actual Fabric history. Commit proofs include transaction IDs, block numbers/hashes, validity codes and required endorsement organizations. The Gateway checks block data hashes and endorsement signatures against the configured enrollment roots, and compares receipts across all three peers. Public loopback output redacts case/note IDs, application actor references and content commitments.
 
-For an emergency disclosure, the final college policy should be stricter and name the authorised people. The MVP records the request and approval trail; it does not implement automatic identity disclosure.
+## Validation
 
-## 7. What Fabric does not do
+```sh
+export CRYPTOCARE_FABRIC_CONFIG="$PWD/network/.state/client.json"
+cd demo
+go test -race ./...
+go vet ./...
+PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm test
+npm run test:fabric-faults
+```
 
-| Fabric does | Fabric does not do |
-|---|---|
-| Records a shared audit history | Replace the encrypted case database |
-| Detects changed ciphertext through hashes | Decrypt counselling notes |
-| Checks organisation approvals | Decide college safeguarding policy |
-| Makes accepted events hard for one peer to rewrite | Stop an authorised user from copying plaintext they can read |
+Go integration tests skip explicitly when the Fabric configuration is absent; they do not substitute mocks for a network. With the configuration set they submit real transactions and verify actual blocks/endorsements. The fault suite temporarily stops this development network's own services and must be run separately from other network tests or a live presentation.
 
-Fabric strengthens the technical controls. It cannot replace a real counselling policy, a trustworthy oversight role, secure user devices, or good staff practice.
+See [SECURITY.md](SECURITY.md) and [current HTTP contract](demo/HTTP-CONTRACT-v0.6.md) for boundaries and limitations.
 
-## 8. Important limits for the report
-
-- The counsellor knows the student by design. This is confidential counselling, not anonymous counselling.
-- A compromised student or counsellor device can expose plaintext.
-- All administrators colluding can weaken the separation-of-duties model.
-- Referral writers must avoid accidentally including identifying details.
-- Login timing and IP-address information are outside the MVP threat model.
-
-## 9. Implementation choices for the MVP
-
-| Component | Choice |
-|---|---|
-| Platform | Hyperledger Fabric 2.5 LTS |
-| Organisations | Auth, Counselling, Oversight |
-| Ordering | One Raft orderer for the demo |
-| Chaincode | Go |
-| Case content | Encrypted off-chain database |
-| Fabric purpose | Hashes, events, endorsements, audit trail |
-
-Private Data Collections are a Fabric feature, but they are not part of this selected design for counselling notes or referrals. Keeping all sensitive records encrypted off-chain makes the trust boundary easier to explain and keeps private payloads away from shared peers.
-
-## 10. One sentence for the report
-
-> CryptoCare uses Hyperledger Fabric as a permissioned audit layer: it records hashes and approval events for encrypted counselling records, while sensitive case content and identity mappings remain encrypted off-chain.
+Primary references: [Fabric installation](https://hyperledger-fabric.readthedocs.io/en/release-2.5/install.html), [external chaincode service](https://hyperledger-fabric.readthedocs.io/en/release-2.5/cc_service.html), [channel participation](https://hyperledger-fabric.readthedocs.io/en/release-2.5/create_channel/create_channel_participation.html), [Gateway application flow](https://hyperledger-fabric.readthedocs.io/en/release-2.5/write_first_app.html).
