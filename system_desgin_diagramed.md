@@ -1,4 +1,4 @@
-> Historical/target-design document. The runnable Fabric implementation is documented in [HYPERLEDGER.md](HYPERLEDGER.md), [HTTP contract v0.6](demo/HTTP-CONTRACT-v0.6.md) and [SECURITY.md](SECURITY.md). Anonymous-referral/ZK/emergency or deployment claims below do not override the implemented contract.
+> Historical/target-design document. The runnable Fabric implementation is documented in [HYPERLEDGER.md](HYPERLEDGER.md), [HTTP contract v0.7](demo/HTTP-CONTRACT-v0.7.md) and [SECURITY.md](SECURITY.md). Anonymous-referral/ZK/emergency or deployment claims below do not override the implemented contract.
 
 # CryptoCare: Friendly System Design
 

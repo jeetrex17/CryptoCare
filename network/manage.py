@@ -98,6 +98,12 @@ def up():
  print('Fabric channel running with three separate organization peers and one Raft orderer.')
 
 def deploy():
+ version='2.0'
+ definitions=json.loads(run([BIN/'peer','lifecycle','chaincode','querycommitted','--channelID',CHANNEL,'--output','json'],orgenv(*ORGS[0][:3]),quiet=True)).get('chaincode_definitions',[])
+ current=next((d for d in definitions if d['name']==NAME),None)
+ if current and current['version'] not in ['1.0',version]:raise RuntimeError('Unexpected chaincode version; refusing an implicit downgrade')
+ needs_commit=current is None or current['version']!=version
+ sequence=str((current['sequence']+1) if current and needs_commit else current['sequence'] if current else 1)
  executable=ROOT.parent/'demo/bin/cryptocare-chaincode'
  if not executable.exists():raise RuntimeError('Build demo/bin/cryptocare-chaincode first')
  for org,msp,port,cc,users in ORGS:
@@ -117,18 +123,19 @@ def deploy():
   if packageid not in installed:run([BIN/'peer','lifecycle','chaincode','install',package/'chaincode.tar.gz'],env)
   start('chaincode-'+org,[executable],{'CHAINCODE_ID':packageid,'CHAINCODE_ADDRESS':f'127.0.0.1:{cc}'})
   waitport(cc)
-  args=[BIN/'peer','lifecycle','chaincode','approveformyorg','-o','127.0.0.1:7050','--tls','--cafile',orderpath()/'tls/ca.crt','--channelID',CHANNEL,'--name',NAME,'--version','1.0','--package-id',packageid,'--sequence','1','--signature-policy',"AND('CareMSP.peer','OversightMSP.peer')"]
-  approved=run([BIN/'peer','lifecycle','chaincode','queryapproved','--channelID',CHANNEL,'--name',NAME,'--sequence','1'],env,quiet=True) if (STATE/'deployed').exists() else ''
+  args=[BIN/'peer','lifecycle','chaincode','approveformyorg','-o','127.0.0.1:7050','--tls','--cafile',orderpath()/'tls/ca.crt','--channelID',CHANNEL,'--name',NAME,'--version',version,'--package-id',packageid,'--sequence',sequence,'--signature-policy',"AND('CareMSP.peer','OversightMSP.peer')"]
+  try:approved=run([BIN/'peer','lifecycle','chaincode','queryapproved','--channelID',CHANNEL,'--name',NAME,'--sequence',sequence],env,quiet=True)
+  except RuntimeError:approved=''
   if packageid not in approved:run(args,env)
- if not (STATE/'deployed').exists():
-  args=[BIN/'peer','lifecycle','chaincode','commit','-o','127.0.0.1:7050','--tls','--cafile',orderpath()/'tls/ca.crt','--channelID',CHANNEL,'--name',NAME,'--version','1.0','--sequence','1','--signature-policy',"AND('CareMSP.peer','OversightMSP.peer')"]
+ if needs_commit:
+  args=[BIN/'peer','lifecycle','chaincode','commit','-o','127.0.0.1:7050','--tls','--cafile',orderpath()/'tls/ca.crt','--channelID',CHANNEL,'--name',NAME,'--version',version,'--sequence',sequence,'--signature-policy',"AND('CareMSP.peer','OversightMSP.peer')"]
   for org,msp,port,cc,users in ORGS:args+=['--peerAddresses',f'127.0.0.1:{port}','--tlsRootCertFiles',peerpath(org)/'tls/ca.crt']
   run(args,orgenv(*ORGS[0][:3]));(STATE/'deployed').write_text('1\n')
  for org,msp,port,cc,users in ORGS:
   definition=run([BIN/'peer','lifecycle','chaincode','querycommitted','--channelID',CHANNEL,'--name',NAME],orgenv(org,msp,port),quiet=True)
-  if 'Version: 1.0' not in definition or 'Sequence: 1' not in definition:raise RuntimeError('Unexpected committed chaincode definition')
+  if 'Version: '+version not in definition or 'Sequence: '+sequence not in definition:raise RuntimeError('Unexpected committed chaincode definition')
   health=json.loads(run([BIN/'peer','chaincode','query','-C',CHANNEL,'-n',NAME,'-c',json.dumps({'Args':['Health']})],orgenv(org,msp,port,'User1'),quiet=True))
-  if health.get('adapter')!='hyperledger-fabric':raise RuntimeError('Unexpected chaincode service')
+  if health.get('adapter')!='hyperledger-fabric' or health.get('policy')!='cryptocare-v2':raise RuntimeError('Unexpected chaincode service')
  print('Real external chaincode services installed, endorsed and committed.')
 def down():
  registry=STATE/'processes.json'

@@ -57,22 +57,23 @@ func TestRealFabricWorkflowAndEndorsements(t *testing.T) {
 			}
 		}
 	}
-	cid, rid, ridOther, pid, pid2 := randomID("case_"), randomID("request_"), randomID("request_"), randomID("proposal_"), randomID("proposal_")
+	cid, rid, pid, pid2 := randomID("case_"), randomID("request_"), randomID("proposal_"), randomID("proposal_")
 	h := fabricmodel.Hash([]byte("encrypted record"))
 	caseCommand := fabricmodel.Command{Action: "CASE_CREATED", CaseID: cid, Hash: h, Student: fabricmodel.AccountRef("student"), Counsellor: fabricmodel.AccountRef("counsellor")}
 	apply(caseCommand, "authority", false)
 	apply(caseCommand, "counsellor-2", false)
 	apply(caseCommand, "counsellor", true)
+	apply(fabricmodel.Command{Action: "REFERRAL_CONSENT_REVOKED", CaseID: cid}, "student", false)
 	apply(fabricmodel.Command{Action: "CASE_NOTE_ADDED", CaseID: cid, NoteID: randomID("note_"), Hash: h}, "student", false)
 	request := fabricmodel.Command{Action: "AUTHORITY_REQUEST_CREATED", RequestID: rid, Student: fabricmodel.AccountRef("student"), Counsellor: fabricmodel.AccountRef("counsellor"), Hash: h}
 	apply(request, "student", false)
-	apply(request, "authority", true)
-	request.RequestID = ridOther
-	request.Student = fabricmodel.AccountRef("student-2")
-	apply(request, "authority", true)
-	draft := fabricmodel.Command{Action: "REFERRAL_CONSENT_REQUESTED", CaseID: cid, ProposalID: pid, RequestID: ridOther, Hash: h}
+	apply(request, "authority", false)
+	draft := fabricmodel.Command{Action: "REFERRAL_CONSENT_REQUESTED", CaseID: cid, ProposalID: pid, RequestID: rid, Hash: h}
 	apply(draft, "counsellor", false)
-	draft.RequestID = rid
+	draft.RequestID = ""
+	apply(draft, "authority", false)
+	apply(draft, "student", false)
+	apply(draft, "counsellor-2", false)
 	apply(draft, "counsellor", true)
 	approval := fabricmodel.Command{Action: "REFERRAL_CONSENT_GRANTED", CaseID: cid, ProposalID: pid, Hash: h}
 	apply(approval, "authority", false)
@@ -121,7 +122,7 @@ func TestRealFabricWorkflowAndEndorsements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) < 10 {
+	if len(events) < 8 {
 		t.Fatal("Fabric history incomplete")
 	}
 	for _, event := range events {
@@ -134,4 +135,55 @@ func TestRealFabricWorkflowAndEndorsements(t *testing.T) {
 		}
 	}
 	t.Logf("Verified %d actual Fabric transactions and block/endorsement proofs across three peers", len(events))
+}
+
+func TestRealFabricLegacyProposalReissue(t *testing.T) {
+	config := os.Getenv("CRYPTOCARE_FABRIC_CONFIG")
+	if config == "" {
+		t.Skip("requires real Fabric")
+	}
+	client, err := Open(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	s := fabricmodel.Empty(fabricmodel.Hash([]byte(randomID("legacy"))))
+	s.SnapshotHash = fabricmodel.Hash([]byte("legacy snapshot"))
+	cid, rid, pid := randomID("case_"), randomID("request_"), randomID("proposal_")
+	h := fabricmodel.Hash([]byte("legacy encrypted record"))
+	s.Cases[cid] = fabricmodel.Case{Hash: h, Student: fabricmodel.AccountRef("student"), Counsellor: fabricmodel.AccountRef("counsellor")}
+	s.Requests[rid] = fabricmodel.Request{Hash: h, Student: fabricmodel.AccountRef("student"), Counsellor: fabricmodel.AccountRef("counsellor")}
+	s.Proposals[pid] = fabricmodel.Proposal{CaseID: cid, RequestID: rid, Hash: h}
+	s.Current[cid] = pid
+	s.Approvals[cid] = fabricmodel.Approval{ProposalID: pid, Hash: h}
+	s, err = client.Initialize(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	submit := func(c fabricmodel.Command, account string, want bool) {
+		t.Helper()
+		c.Dataset = s.Dataset
+		c.ExpectedVersion = s.Version
+		c.SnapshotHash = fabricmodel.Hash([]byte(randomID("snapshot")))
+		next, err := client.Commit(c, account)
+		if (err == nil) != want {
+			t.Fatalf("%s success=%v expected=%v", c.Action, err == nil, want)
+		}
+		if want {
+			s = next
+		}
+	}
+	submit(fabricmodel.Command{Action: "CASE_REFERRED", CaseID: cid, Hash: h}, "counsellor", false)
+	submit(fabricmodel.Command{Action: "REFERRAL_CONSENT_GRANTED", CaseID: cid, ProposalID: pid, Hash: h}, "student", false)
+	fresh := randomID("proposal_")
+	draft := fabricmodel.Command{Action: "REFERRAL_CONSENT_REQUESTED", CaseID: cid, ProposalID: fresh, Replaces: pid, Hash: h}
+	submit(draft, "counsellor", false)
+	submit(fabricmodel.Command{Action: "REFERRAL_CONSENT_REVOKED", CaseID: cid, ProposalID: pid}, "student", true)
+	submit(draft, "counsellor", true)
+	submit(fabricmodel.Command{Action: "CASE_REFERRED", CaseID: cid, Hash: h}, "counsellor", false)
+	submit(fabricmodel.Command{Action: "REFERRAL_CONSENT_GRANTED", CaseID: cid, ProposalID: fresh, Hash: h}, "student", true)
+	submit(fabricmodel.Command{Action: "CASE_REFERRED", CaseID: cid, Hash: h}, "counsellor", true)
+	if len(s.Proposals) != 2 || s.Proposals[pid].RequestID != rid || s.Referrals[cid] != h {
+		t.Fatal("history/reissue not preserved")
+	}
 }

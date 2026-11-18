@@ -11,7 +11,7 @@ python3 run.py
 
 Open [CryptoCare](http://localhost:8080) in the laptop browser. After the initial build/download, no CDN or external hosted service is needed to present. The real local Fabric network remains running alongside the API. Leave the terminal running. Use `--port 8081` if port 8080 is occupied. The launcher prints a local address; paste it in the browser if the terminal does not make it clickable.
 
-The Fabric-backed v0.6 runtime retains student-specific Authority requests and server-derived counsellor assignment. Authority knows that identity; confidential case summaries and meeting notes remain protected. Existing v0.3+ ciphertext and keys remain compatible. Import a populated local journal with `python3 run.py --db /path/to/db.json --migrate-to-fabric` once; this validates and checkpoints current commitments, without inventing old Fabric transactions. Later starts omit the migration flag. Start with `--fresh` once after updating from the v0.2 or older demo. Old all-persona browser keys cannot decrypt new records or be migrated silently. `--fresh` creates a new temporary DB and matching key vault, leaving old files alone. Without `--fresh`, the runner uses demo/data/synthetic-demo.json and its adjacent .keys.json vault. Keep those files together. A normal restart of a v0.5 pair retains records/keys and requires signing in again. A different browser can now decrypt for its own account after login. Missing/mismatched files fail startup rather than replace keys. Restore the matching pair or use `--fresh`.
+The v0.7 flow is counsellor → student consent → counsellor release → Authority. Authority has no student roster or request form. Existing compatible ciphertext, keys and Fabric history are retained. The launcher upgrades the chaincode definition to version 2.0 without resetting the channel. For a populated journal never previously attached to Fabric, pass `--migrate-to-fabric` once to create a truthful current-state checkpoint. Already attached databases need no new migration flag.
 
 To reopen the exact database from an earlier `--fresh` run, use the resume command printed by the launcher:
 
@@ -31,9 +31,9 @@ The compact sign-in form keeps Show beside the Password label and supports Enter
 
 Each role has focused pages:
 
-- Counsellor: **Students & cases** lists assigned cases and **+ New case**. Open a case, then choose **Overview**, **Meeting notes** or **Sharing**. **Authority requests** is a separate inbox that opens the relevant student's sharing page or preselects them for case creation.
+- Counsellor: **Students & cases** lists assigned cases and **+ New case**. Open a case, then choose **Overview**, **Meeting notes** or **Sharing**.
 - Student: **My case** includes the assigned counsellor; **Meeting notes** shows dated follow-ups; **Sharing requests** is the separate page for reviewing, approving or revoking the exact draft.
-- Authority: **Requests & status** lists requests with All, Pending and Released filters. **New request** is a separate form. Read response is available only after counsellor release; approval alone does not reveal draft content.
+- Authority: **Anonymous referrals** shows only released referrals under random references. There is no roster, request form, pending-draft status or student identity metadata.
 - Oversight: **Integrity check** and **Event history** are separate pages. Case admin has **Storage overview** and **Encrypted records**.
 
 Links have distinct bookmarkable hash URLs and support browser Back/Forward. Page navigation warns before discarding unsent text. Browser reload also asks where supported. Unsent text is not automatically saved. Verify opens separately.
@@ -46,11 +46,11 @@ Restart the server after updating the session/status handlers, retaining the sam
 
 1. Student: the header shows the account’s actual name/ID and role; “Your counsellor” shows the assigned provider even without a case.
 2. Counsellor: select an eligible assigned student and write their confidential case note. Case creation does not ask for consent. The student sees “No consent request”.
-3. Authority: select the student by name/ID and state the purpose. The app displays and routes to the assigned counsellor. The enrollment directory does not reveal whether a counselling case exists.
-4. Assigned counsellor: select the case, choose the Authority request for that exact student, write the minimal response for its purpose, and choose “Ask student for consent”. Different students can have different referrals.
-5. Owning student: review the Authority purpose and exact proposed referral. Approve or leave unapproved; revoke before release if needed. The response draft is confidential to the student/counsellor until release; the student is told Authority already knows their identity.
-6. Assigned counsellor: review the approved text, confirm privacy, and choose “Release approved referral”. The server rejects skipped steps, wrong proposal IDs and altered approved content.
-7. Authority: released responses show the requested student and the request being answered; confidential case details remain inaccessible. Full-case and note access are denied.
+3. Counsellor: open **Sharing**, describe the support need without names, IDs, contact details or identifying circumstances, review the privacy checkbox and choose **Ask student for consent**. No Authority request is needed.
+4. Owning student: open **Sharing requests** and review the exact referral. Approve or leave unapproved; revoke before release if needed.
+5. Counsellor: pending/revoked drafts can be revised with fresh student consent. Approved drafts stay locked. Review the exact approved text and choose **Release approved referral**.
+6. Authority: the released inbox gains a random referral reference and the approved text. No student identity metadata, confidential case or meeting notes are provided. Pending drafts and approvals do not appear.
+7. Older identity-based pending drafts cannot be newly approved/released. Revoke an old approval, have the counsellor reissue without identifying details, then review/approve again. Historical releases remain readable, but the system cannot recall an identity already disclosed.
 8. Case admin inspects ciphertext; Oversight inspects audit. Loopback Verify shows redacted real Fabric commit/endorsement checks without case/note/request IDs, actors, envelopes or tokens.
 
 
@@ -62,7 +62,7 @@ Actual browser AES-256-GCM, fresh per-record keys and RSA-OAEP-SHA256 wrapping; 
 
 All credentials are published synthetic fixtures. The local server creates the fixture RSA keys and knows their passwords; it stores password-encrypted private fixtures separately from ciphertext records, mode 0600 outside the web folder. A browser unlocks only its signed-in fixture and imports a nonextractable key; its tab session retains that CryptoKey handle in IndexedDB for reload continuity. This is not zero knowledge or production key management. Anyone knowing another fixture credential can sign in as that account. Administrators can recover fixtures and rewrite both data and audit. There is no real college authentication, production enrollment/assignment administration, independent institutional key custody, zk-SNARK or external anchor. Fabric endorsement is real, but all development organizations and signing fixtures share one host/operator. The browser HTTP demo remains loopback-only. Avoid production/security claims. Use synthetic data only, never student/health information. Normal restart is tested; power-loss durability is not promised.
 
-The current HTTP contract is [HTTP-CONTRACT-v0.6.md](HTTP-CONTRACT-v0.6.md). [SECURITY.md](../SECURITY.md) maps threat scenarios to tests and limitations. Older contracts are retained as history and their role-picker clauses are superseded.
+The current HTTP contract is [HTTP-CONTRACT-v0.7.md](HTTP-CONTRACT-v0.7.md). [SECURITY.md](../SECURITY.md) maps threat scenarios to tests and limitations. Older contracts are retained as history and their role-picker clauses are superseded.
 
 ## Tests
 
@@ -81,7 +81,7 @@ Browser tests create a temporary loopback server and remove its synthetic data. 
 
 Usability regression tests additionally cover reachable password controls, failed-login focus, independent crypto helper arguments, unsent-draft navigation, save focus/date retention, separate audit tabs, reduced motion and viewport widths from 320 to 1920 pixels.
 
-Counsellors can edit a response while it is awaiting consent or after consent is revoked. Each sent revision gets a new proposal ID and requires fresh approval. Approved and released responses cannot be edited. Earlier encrypted revisions remain in the audit history. Authority already knows the requested identity; review limits the response to information needed for its purpose rather than requiring anonymity.
+Counsellors can edit a response while it is awaiting consent or after consent is revoked. Each sent revision gets a new proposal ID and requires fresh approval. Approved and released responses cannot be edited. Earlier encrypted revisions remain in the audit history. Review must remove identifying details. The browser flags common names, student IDs, email addresses and phone numbers, but cannot guarantee semantic anonymity or stop a modified client. Context and raw Fabric/fixture mappings can still identify a person to an operator with privileged access.
 
 Typography is bundled locally: Inter for the interface and Source Code Pro for technical values/code. Font licenses and upstream sources are in `demo/licenses/`. No external font service is required. Response review text is boxed separately from approval actions, and revision actions wrap with consistent gaps on narrow screens.
 
@@ -92,3 +92,5 @@ Typography is bundled locally: Inter for the interface and Source Code Pro for t
 Fabric outages are never silently converted to local successes. Protected data/verification returns 503 when peers cannot be verified; unconfirmed writes leave the current snapshot unchanged and may retain a prepared snapshot for reconciliation. Reload after recovery before retrying an uncertain operation. Logout remains available during an outage.
 
 The fault suite interrupts the actual local endorsement/orderer/peer processes and restarts the whole network using its own isolated data namespace; do not run it during a presentation or concurrently with other network tests.
+
+The Fabric Verify explorer is a horizontal, keyboard-focusable transaction trail with previous/next controls, internal scrolling, peer-check indicators and expandable actual proofs. It supports narrow screens and reduced-motion preferences. The cards represent transactions and may share block numbers; intervening channel blocks are not invented or hidden as contiguous links.

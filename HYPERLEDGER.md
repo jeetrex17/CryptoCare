@@ -15,7 +15,7 @@ The local setup runs the official Fabric binaries directly, without Docker or ro
 | Orderer admin | mutual TLS `127.0.0.1:7053` | Channel participation |
 | External chaincode services | loopback `9991`, `9992`, `9993` | One process per organization |
 
-Channel: `cryptocare`. Chaincode: `cryptocare`, lifecycle version `1.0`, sequence `1`. The committed endorsement policy is **AND(CareMSP.peer, OversightMSP.peer)**. All three organizations approve the chaincode definition. Each peer has a separate ledger directory and external chaincode process.
+Channel: `cryptocare`. Chaincode: `cryptocare`, lifecycle version `2.0` (sequence `2` when upgrading the existing v1 network, sequence `1` on a fresh network). The committed endorsement policy is **AND(CareMSP.peer, OversightMSP.peer)**. All three organizations approve the chaincode definition. Each peer has a separate ledger directory and external chaincode process.
 
 The external chaincode connection is unencrypted **only on loopback** in this simple development setup. Client-to-peer and orderer connections use TLS. Deployment scripts and generated identity material stay local. All organizations share one machine/operator; their organizational independence is simulated operationally, even though their Fabric processes, certificates, endorsements and blocks are real.
 
@@ -43,10 +43,10 @@ The existing encrypted JSON snapshot and its paired RSA fixture vault stay off-c
 `demo/internal/fabriccontract` is deployed chaincode. It derives the application actor from the transaction's verified X.509 MSP identity, not a role field supplied in a command. `demo/internal/fabricmodel` implements its deterministic state transitions:
 
 - A counsellor creates cases and notes only for their assigned students.
-- Authority creates a request for a known student and the matching counsellor.
-- A draft must answer a request for that exact student.
+- Authority cannot create new student-targeted requests.
+- Only the assigned counsellor can initiate a draft for their case; no Authority request is attached.
 - Only the owning student's Fabric identity can approve/revoke the current proposal.
-- A pending/revoked draft may be revised with a fresh proposal ID and the current replacement ID. Approval blocks edits; release blocks further revocation/revision.
+- A pending/revoked draft may be revised with a fresh proposal ID and the current replacement ID. Approval blocks edits; release blocks further revocation/revision. Older identity-based pending drafts require revocation/reissue and fresh consent; historical releases remain readable.
 - A counsellor releases only the exact current approved encrypted-content hash.
 - Expected ledger versions and Fabric MVCC prevent stale/concurrent state updates from both committing.
 
@@ -101,6 +101,12 @@ npm run test:fabric-faults
 
 Go integration tests skip explicitly when the Fabric configuration is absent; they do not substitute mocks for a network. With the configuration set they submit real transactions and verify actual blocks/endorsements. The fault suite temporarily stops this development network's own services and must be run separately from other network tests or a live presentation.
 
-See [SECURITY.md](SECURITY.md) and [current HTTP contract](demo/HTTP-CONTRACT-v0.6.md) for boundaries and limitations.
+See [SECURITY.md](SECURITY.md) and [current HTTP contract](demo/HTTP-CONTRACT-v0.7.md) for boundaries and limitations.
 
 Primary references: [Fabric installation](https://hyperledger-fabric.readthedocs.io/en/release-2.5/install.html), [external chaincode service](https://hyperledger-fabric.readthedocs.io/en/release-2.5/cc_service.html), [channel participation](https://hyperledger-fabric.readthedocs.io/en/release-2.5/create_channel/create_channel_participation.html), [Gateway application flow](https://hyperledger-fabric.readthedocs.io/en/release-2.5/write_first_app.html).
+
+## Referral privacy
+
+Authority’s application view contains released random references and approved encrypted referrals only. Its roster/request endpoints are retired (410); neither pending status nor identity metadata is returned. The browser flags common names/IDs/contact details before encryption, and both counsellor and student review the exact text. This is not a proof of semantic anonymization: the server cannot inspect encrypted content, a modified client can bypass the wording guard, contextual details may identify someone, and an operator with raw organization ledgers/fixture mappings can associate opaque references. Fabric organization administrators are outside this application-level identity-confidentiality boundary.
+
+The deploy script queries the actual committed definition and performs a Fabric lifecycle upgrade while retaining state/history and the same endorsement policy. It never resets the channel to apply a workflow change.
