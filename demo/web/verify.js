@@ -1,5 +1,5 @@
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const label=value=>String(value).toLowerCase().replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
+const label=value=>value==='AUTHORITY_REQUEST_CREATED'?'Authority request · historical':String(value).toLowerCase().replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
 const hash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const host=document.getElementById('verification');
 const button=document.getElementById('refresh');
