@@ -5,7 +5,7 @@ State is retained across down/up. This is not a production deployment.
 import fcntl,argparse,hashlib,json,os,pathlib,signal,socket,subprocess,sys,tarfile,time,urllib.request
 ROOT=pathlib.Path(__file__).resolve().parent
 RUNTIME=ROOT/'runtime'; STATE=ROOT/'.state'; BIN=RUNTIME/'bin'
-ORGS=[('care','CareMSP',7051,9991,6),('administration','AdministrationMSP',8051,9992,1),('oversight','OversightMSP',9051,9993,1)]
+ORGS=[('care','CareMSP',7051,9991,17),('administration','AdministrationMSP',8051,9992,1),('oversight','OversightMSP',9051,9993,1)]
 CHANNEL='cryptocare'; NAME='cryptocare'
 
 def run(args,env=None,quiet=False):
@@ -55,6 +55,13 @@ def generate():
  if not (STATE/'organizations').exists():
   spec={'OrdererOrgs':[{'Name':'Orderer','Domain':'cryptocare.local','Specs':[{'Hostname':'orderer','SANS':['localhost','127.0.0.1']}]}],'PeerOrgs':[{'Name':msp,'Domain':f'{org}.cryptocare.local','EnableNodeOUs':True,'Specs':[{'Hostname':'peer0','SANS':['localhost','127.0.0.1']}],'Users':{'Count':users}} for org,msp,port,cc,users in ORGS]}
   write(STATE/'crypto-config.yaml',spec);run([BIN/'cryptogen','generate','--config',STATE/'crypto-config.yaml','--output',STATE/'organizations'])
+ else:
+  spec=json.loads((STATE/'crypto-config.yaml').read_text())
+  care=next(org for org in spec['PeerOrgs'] if org['Domain']=='care.cryptocare.local')
+  if not (crypto('care')/'users/User17@care.cryptocare.local/msp').is_dir():
+   care['Users']['Count']=17
+   write(STATE/'crypto-config.yaml',spec)
+   run([BIN/'cryptogen','extend','--config',STATE/'crypto-config.yaml','--input',STATE/'organizations'])
  # Configured external builders claim only this explicit service package type.
  original=(RUNTIME/'config/core.yaml').read_text()
  for org,msp,port,cc,users in ORGS:
@@ -72,6 +79,8 @@ def generate():
  write(STATE/'config/configtx.yaml',{'Organizations':[orderorg]+orgs,'Profiles':{'CryptoCare':profile}})
  identities={}
  accounts={'counsellor':('care','CareMSP','User1'),'counsellor-2':('care','CareMSP','User2'),'student':('care','CareMSP','User3'),'student-2':('care','CareMSP','User4'),'student-3':('care','CareMSP','User5'),'case-admin':('care','CareMSP','User6'),'authority':('administration','AdministrationMSP','User1'),'oversight':('oversight','OversightMSP','User1'),'migration-admin':('care','CareMSP','Admin')}
+ accounts.update({'counsellor-3':('care','CareMSP','User7'),'counsellor-4':('care','CareMSP','User8')})
+ accounts.update({f'student-{n}':('care','CareMSP',f'User{n+5}') for n in range(4,13)})
  for account,(org,msp,user) in accounts.items():
   path=crypto(org)/'users'/f'{user}@{org}.cryptocare.local/msp'
   identities[account]={'msp':msp,'certificate':str(next((path/'signcerts').glob('*'))),'private_key':str(next((path/'keystore').glob('*')))}
@@ -98,10 +107,10 @@ def up():
  print('Fabric channel running with three separate organization peers and one Raft orderer.')
 
 def deploy():
- version='2.0'
+ version='2.1'
  definitions=json.loads(run([BIN/'peer','lifecycle','chaincode','querycommitted','--channelID',CHANNEL,'--output','json'],orgenv(*ORGS[0][:3]),quiet=True)).get('chaincode_definitions',[])
  current=next((d for d in definitions if d['name']==NAME),None)
- if current and current['version'] not in ['1.0',version]:raise RuntimeError('Unexpected chaincode version; refusing an implicit downgrade')
+ if current and current['version'] not in ['1.0','2.0',version]:raise RuntimeError('Unexpected chaincode version; refusing an implicit downgrade')
  needs_commit=current is None or current['version']!=version
  sequence=str((current['sequence']+1) if current and needs_commit else current['sequence'] if current else 1)
  executable=ROOT.parent/'demo/bin/cryptocare-chaincode'

@@ -2,9 +2,12 @@ package httpsvc
 
 import (
 	"context"
+	"cryptocare-demo/internal/enrollment"
 	"cryptocare-demo/internal/store"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"os"
 	"sort"
 )
 
@@ -24,7 +27,29 @@ type studentAccount struct {
 
 var students = []studentAccount{{"student", "Maya Raman", "STU-1042"}, {"student-2", "Arjun Shah", "STU-1043"}, {"student-3", "Leena Rao", "STU-1044"}}
 
+func init() {
+	if os.Getenv("CRYPTOCARE_PRESENTATION") != "1" {
+		return
+	}
+	for _, st := range enrollment.Students {
+		students = append(students, studentAccount{st.ID, st.Name, st.Number})
+	}
+	for _, st := range enrollment.Students {
+		demoCredential = append(demoCredential, struct{ username, password, role string }{st.ID, fmt.Sprintf("demo-student-%02d", st.User-5), "student"})
+	}
+	for _, c := range enrollment.Counsellors {
+		demoCredential = append(demoCredential, struct{ username, password, role string }{c.ID, fmt.Sprintf("demo-counsellor-%02d", c.User-4), "counsellor"})
+	}
+}
 func assignedTo(id string) string {
+	if os.Getenv("CRYPTOCARE_PRESENTATION") == "1" {
+		for _, st := range enrollment.Students {
+			if st.ID == id {
+				return st.Counsellor
+			}
+		}
+	}
+
 	switch id {
 	case "student", "student-2":
 		return "counsellor"
