@@ -5,6 +5,7 @@ package fabricmodel
 
 import (
 	"crypto/sha256"
+	"cryptocare-demo/internal/enrollment"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -26,6 +27,15 @@ var Accounts = []Account{
 	{"case-admin", "case-admin", "CareMSP", "User6@care.cryptocare.local", 6},
 	{"authority", "authority", "AdministrationMSP", "User1@administration.cryptocare.local", 1},
 	{"oversight", "oversight", "OversightMSP", "User1@oversight.cryptocare.local", 1},
+}
+
+func init() {
+	for _, c := range enrollment.Counsellors {
+		Accounts = append(Accounts, Account{c.ID, "counsellor", "CareMSP", enrollment.CN(c.User), c.User})
+	}
+	for _, st := range enrollment.Students {
+		Accounts = append(Accounts, Account{st.ID, "student", "CareMSP", enrollment.CN(st.User), st.User})
+	}
 }
 
 type Actor struct {
@@ -54,6 +64,11 @@ func Identity(msp, cn string) (Actor, error) {
 	return Actor{}, errors.New("unregistered application identity")
 }
 func Assigned(student string) string {
+	for _, st := range enrollment.Students {
+		if student == AccountRef(st.ID) {
+			return AccountRef(st.Counsellor)
+		}
+	}
 	if student == AccountRef("student") || student == AccountRef("student-2") {
 		return AccountRef("counsellor")
 	}

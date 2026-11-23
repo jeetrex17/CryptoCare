@@ -1,6 +1,7 @@
 package httpsvc
 
 import (
+	"cryptocare-demo/internal/enrollment"
 	"cryptocare-demo/internal/store"
 	"encoding/json"
 	"errors"
@@ -18,6 +19,11 @@ func assignedCounsellor(id string) any {
 	name := "Dr. Asha Mehta"
 	if c == "counsellor-2" {
 		name = "Dr. Rohan Desai"
+	}
+	for _, mentor := range enrollment.Counsellors {
+		if mentor.ID == c {
+			name = mentor.Name
+		}
 	}
 	return map[string]string{"id": c, "name": name, "role": "Assigned counsellor"}
 }
@@ -116,6 +122,11 @@ func accountProfile(id, role string) map[string]string {
 	}
 	if id == "counsellor-2" {
 		p["name"] = "Dr. Rohan Desai"
+	}
+	for _, c := range enrollment.Counsellors {
+		if c.ID == id {
+			p["name"] = c.Name
+		}
 	}
 	if role == "authority" {
 		p["name"] = "Academic Support Office"

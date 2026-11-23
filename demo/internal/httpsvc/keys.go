@@ -81,7 +81,11 @@ func (s *Service) ConfigureKeys(path string) error {
 			return fmt.Errorf("key vault generation mismatch; restore paired files or use --fresh")
 		}
 		s.keys = vault.Keys
-		for _, role := range []string{"student", "student-2", "student-3", "counsellor", "counsellor-2", "authority"} {
+		for _, cred := range demoCredential {
+			if cred.role == "oversight" || cred.role == "case-admin" {
+				continue
+			}
+			role := cred.username
 			k, ok := s.keys[role]
 			if !ok || k.Public == "" || k.Encrypted == "" || k.Iterations != keyIterations {
 				return fmt.Errorf("invalid synthetic key vault")
