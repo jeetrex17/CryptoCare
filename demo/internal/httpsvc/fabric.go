@@ -4,12 +4,15 @@ import (
 	"cryptocare-demo/internal/fabricmodel"
 	"cryptocare-demo/internal/store"
 	"errors"
+	"fmt"
 	"net/http"
+	"os"
 )
 
 const fabricWarning = "Single-host development Fabric network; organizational processes are separate but their operator and fixture credentials are shared. Not production independence."
 
 type fabricPublicEvent struct {
+	DemoCase      string   `json:"demo_case,omitempty"`
 	Seq           int      `json:"seq"`
 	EventType     string   `json:"event_type"`
 	Timestamp     string   `json:"timestamp"`
@@ -21,11 +24,34 @@ type fabricPublicEvent struct {
 	Endorsers     []string `json:"endorsing_msps"`
 }
 
+// demoCaseLabels maps current synthetic presentation cases to display labels.
+// Raw case IDs remain internal map keys and never appear in the Verify response.
+func demoCaseLabels(events []fabricmodel.Event, cases []store.CaseRecord) map[string]string {
+	synthetic := make(map[string]bool)
+	for _, c := range cases {
+		if c.CaseID != "" && c.CounsellorID != "" && assignedTo(c.StudentID) == c.CounsellorID {
+			synthetic[c.CaseID] = true
+		}
+	}
+	labels := make(map[string]string)
+	for _, event := range events {
+		if synthetic[event.CaseID] && labels[event.CaseID] == "" {
+			labels[event.CaseID] = fmt.Sprintf("Demo case %02d", len(labels)+1)
+		}
+	}
+	return labels
+}
+
 func (s *Service) fabricPublic(w http.ResponseWriter, r *http.Request) {
 	events, receipts, err := s.st.FabricHistory()
 	if err != nil {
 		writeErr(w, 503, "Fabric verification unavailable; no cached success is shown")
 		return
+	}
+	var labels map[string]string
+	if os.Getenv("CRYPTOCARE_PRESENTATION") == "1" {
+		cases, _, _, _ := s.st.AllSnapshot()
+		labels = demoCaseLabels(events, cases)
 	}
 	out := []fabricPublicEvent{}
 	checks := []publicCheck{}
@@ -35,7 +61,7 @@ func (s *Service) fabricPublic(w http.ResponseWriter, r *http.Request) {
 		if previous == "" {
 			previous = "GENESIS"
 		}
-		out = append(out, fabricPublicEvent{Seq: i + 1, EventType: e.Action, Timestamp: e.Timestamp, PreviousHash: previous, EventHash: receipt.BlockHash, Adapter: "hyperledger-fabric", TransactionID: e.TxID, BlockNumber: receipt.BlockNumber, Endorsers: receipt.Endorsers})
+		out = append(out, fabricPublicEvent{DemoCase: labels[e.CaseID], Seq: i + 1, EventType: e.Action, Timestamp: e.Timestamp, PreviousHash: previous, EventHash: receipt.BlockHash, Adapter: "hyperledger-fabric", TransactionID: e.TxID, BlockNumber: receipt.BlockNumber, Endorsers: receipt.Endorsers})
 		n := i + 1
 		checks = append(checks, publicCheck{Seq: &n, EventType: e.Action, Valid: receipt.Valid})
 	}
