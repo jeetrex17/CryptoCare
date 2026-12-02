@@ -35,3 +35,20 @@ func TestDemoCaseLabels(t *testing.T) {
 		t.Fatalf("normal public payload should omit demo label: %s (%v)", data, err)
 	}
 }
+
+func TestPresentationCaseID(t *testing.T) {
+	id := "case_0123456789abcdef0123456789abcdef"
+	labels := map[string]string{id: "Demo case 01", "unexpected": "Demo case 02"}
+	if got := presentationCaseID(id, labels); got != id {
+		t.Fatalf("demo case ID got %q, want %q", got, id)
+	}
+	for _, tc := range []struct {
+		id     string
+		labels map[string]string
+	}{{id, nil}, {id, map[string]string{}}, {"unexpected", labels}, {"case_1123456789abcdef0123456789abcdef", labels}} {
+		data, err := json.Marshal(fabricPublicEvent{DemoCaseID: presentationCaseID(tc.id, tc.labels)})
+		if err != nil || strings.Contains(string(data), "demo_case_id") {
+			t.Fatalf("unexpected generated case ID on public response: %s (%v)", data, err)
+		}
+	}
+}

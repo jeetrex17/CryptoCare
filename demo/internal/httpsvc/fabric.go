@@ -12,6 +12,7 @@ import (
 const fabricWarning = "Single-host development Fabric network; organizational processes are separate but their operator and fixture credentials are shared. Not production independence."
 
 type fabricPublicEvent struct {
+	DemoCaseID    string   `json:"demo_case_id,omitempty"`
 	DemoCase      string   `json:"demo_case,omitempty"`
 	Seq           int      `json:"seq"`
 	EventType     string   `json:"event_type"`
@@ -42,6 +43,14 @@ func demoCaseLabels(events []fabricmodel.Event, cases []store.CaseRecord) map[st
 	return labels
 }
 
+// presentationCaseID exposes only generated IDs admitted by the demo allowlist.
+func presentationCaseID(caseID string, labels map[string]string) string {
+	if labels[caseID] != "" && caseIDRe.MatchString(caseID) {
+		return caseID
+	}
+	return ""
+}
+
 func (s *Service) fabricPublic(w http.ResponseWriter, r *http.Request) {
 	events, receipts, err := s.st.FabricHistory()
 	if err != nil {
@@ -61,7 +70,7 @@ func (s *Service) fabricPublic(w http.ResponseWriter, r *http.Request) {
 		if previous == "" {
 			previous = "GENESIS"
 		}
-		out = append(out, fabricPublicEvent{DemoCase: labels[e.CaseID], Seq: i + 1, EventType: e.Action, Timestamp: e.Timestamp, PreviousHash: previous, EventHash: receipt.BlockHash, Adapter: "hyperledger-fabric", TransactionID: e.TxID, BlockNumber: receipt.BlockNumber, Endorsers: receipt.Endorsers})
+		out = append(out, fabricPublicEvent{DemoCaseID: presentationCaseID(e.CaseID, labels), DemoCase: labels[e.CaseID], Seq: i + 1, EventType: e.Action, Timestamp: e.Timestamp, PreviousHash: previous, EventHash: receipt.BlockHash, Adapter: "hyperledger-fabric", TransactionID: e.TxID, BlockNumber: receipt.BlockNumber, Endorsers: receipt.Endorsers})
 		n := i + 1
 		checks = append(checks, publicCheck{Seq: &n, EventType: e.Action, Valid: receipt.Valid})
 	}
