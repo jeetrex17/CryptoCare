@@ -63,3 +63,59 @@ Presentation accounts are enabled only by `--presentation`; ordinary runs keep
 the smaller original roster. Existing databases and network history are not reset.
 Historical Fabric commitments remain on the append-only ledger even if an old
 local database and its decryption keys are deleted.
+
+## Present from another laptop
+
+Keep CryptoCare running on the host laptop in one terminal:
+
+```bash
+python3 run.py --presentation
+```
+
+In a second terminal, from the same `demo` directory:
+
+```bash
+python3 share.py
+```
+
+The sharing command prints a public **HTTPS URL** and a separate, randomly
+created **presentation access code**. On the presenting laptop, open that URL,
+enter the access code, then sign in with one of the CryptoCare accounts above.
+Keep both terminals running and the host laptop awake and connected to the
+internet. Ctrl+C in the sharing terminal closes public access without stopping
+the local app or changing cases. Use `python3 share.py --status` to see the active link and code, or
+`python3 share.py --stop` to stop a tunnel started from this checkout.
+The link and access code change when sharing
+restarts. They are saved locally in `demo/data/presentation-share.json` with mode
+0600 and are excluded from Git. The gateway cookie expires after 8 hours.
+
+By default the launcher uses the SSH-based [tunnl.gg service](https://tunnl.gg/).
+It verifies the service's published ED25519 host fingerprint and does not send
+your personal SSH keys or load your SSH configuration. OpenSSH must be installed.
+A free tunnel keeps its URL for its connection, with a 2-hour inactivity timeout
+and a 24-hour maximum session. The provider may show a one-time safety notice
+before the access-code page. Continue only when it is the link you just created.
+Free tunnel services have no guaranteed availability.
+
+If necessary, `python3 share.py --provider localhost-run` uses localhost.run.
+That provider can rotate free domains during a session. If it rotates yours,
+the terminal and saved details update to the new URL. Reopen that URL and enter
+the same access code.
+The gateway and application both remain bound to loopback. The gateway accepts
+only the assigned public hostname, requires a secure access cookie, rejects
+foreign or missing POST origins, and preserves the application's bearer-token
+login and account checks. Fabric ports are not exposed. Only the temporary web
+presentation passes through the relay provider, which terminates public HTTPS.
+Use this for the fictional dataset and end sharing after the presentation.
+
+Optional: if the network supports Cloudflare Quick Tunnels, install the official
+`cloudflared` executable and use `python3 share.py --provider cloudflare` instead.
+A managed executable can also be supplied with `--cloudflared /path/to/cloudflared`.
+The same access-code gateway applies. Cloudflare's default URL and Origin headers
+must be preserved, so do not add a Host-header override.
+
+Gateway regression tests: `python3 -m unittest discover -s tests -p test_share.py`
+From `demo`, `node tests/share.mjs` performs a read-only public HTTPS smoke test
+against a running presentation tunnel and the populated fictional dataset. It
+checks access-code rejection, secure browser crypto, login, decrypted notes and
+student consent visibility without changing case records.
